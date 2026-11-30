@@ -212,7 +212,7 @@
             top: 0;
             z-index: 15;
             background: var(--app-panel-bg);
-            padding-bottom: 8px;
+            padding: 4px 3px 8px; /* room for the active tab's outline so it isn't clipped */
             border-bottom: 1px solid var(--card-header-border);
         }
         .tab-pill {
@@ -347,7 +347,7 @@
             outline-offset: 1px;
         }
 
-        /* ── SECTION MANAGER (Section Selector tab) ── */
+        /* ── SECTION MANAGER (Sections tab) ── */
         .sm-list-label {
             display: flex;
             align-items: center;
@@ -1028,14 +1028,14 @@
 
                 <!-- Sidebar Mode Switcher -->
                 <div class="sidebar-tabs">
-                    <button id="tab-btn-setup" onclick="switchSidebarTab('setup')" class="tab-pill">
+                    <button id="tab-btn-setup" onclick="switchSidebarTab('setup')" class="tab-pill active">
                         <i class="ti ti-adjustments"></i> Setup
                     </button>
-                    <button id="tab-btn-builder" onclick="switchSidebarTab('builder')" class="tab-pill active">
+                    <button id="tab-btn-builder" onclick="switchSidebarTab('builder')" class="tab-pill">
                         <i class="ti ti-pencil"></i> Content
                     </button>
                     <button id="tab-btn-guide" onclick="switchSidebarTab('guide')" class="tab-pill">
-                        <i class="ti ti-layout-list"></i> Section Selector
+                        <i class="ti ti-layout-list"></i> Sections
                     </button>
                     <button id="tab-btn-reference" onclick="switchSidebarTab('reference')" class="tab-pill" title="See an example of every section (doesn't change your guide)">
                         <i class="ti ti-book"></i> Reference
@@ -1043,7 +1043,7 @@
                 </div>
 
                 <!-- TAB 1: SETUP (presets, layout & settings) -->
-                <div id="sidebar-panel-setup" style="display:none;">
+                <div id="sidebar-panel-setup">
                     <!-- 1. PRESETS & PAGE LAYOUT -->
                     <div class="opt-group">
                         <div class="opt-group-header">
@@ -1201,7 +1201,7 @@
                 </div>
 
                 <!-- TAB 2: CONTENT (header + every section's editor) -->
-                <div id="sidebar-panel-builder">
+                <div id="sidebar-panel-builder" style="display:none;">
 
                     <!-- Expand All / Collapse All Controls -->
                     <div class="side-tools">
@@ -1220,7 +1220,7 @@
                         <span>Only one section open at a time</span>
                     </label>
 
-                    <!-- 2. ACTIVE SECTIONS: managed only on the Section Selector tab.
+                    <!-- 2. ACTIVE SECTIONS: managed only on the Sections tab.
                          These hidden checkboxes hold which sections are on the guide. -->
                     <div id="enabled-section-flags" style="display:none;">
                         <input type="checkbox" id="enable-sec1" checked onchange="syncSectionState('sec1')" style="display:none;">
@@ -1239,7 +1239,7 @@
                     </div>
                     <div class="opt-group">
                         <div class="opt-group-body" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px;">
-                            <span class="hint" style="font-size: 8.5pt; line-height: 1.35;"><i class="ti ti-layout-list"></i> To add, remove, or reorder sections, use the <strong>Section Selector</strong> tab.</span>
+                            <span class="hint" style="font-size: 8.5pt; line-height: 1.35;"><i class="ti ti-layout-list"></i> To add, remove, or reorder sections, use the <strong>Sections</strong> tab.</span>
                             <button type="button" onclick="switchSidebarTab('guide')" class="btn btn-secondary btn-sm" style="white-space: nowrap;">Manage Sections</button>
                         </div>
                     </div>
@@ -4186,7 +4186,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                 .replace(/'/g, '&#039;');
         }
 
-        // Tabs: 'setup' (presets, layout & settings), 'builder' (Content), 'guide' (Section Selector)
+        // Tabs: 'setup' (presets, layout & settings), 'builder' (Content), 'guide' (Sections)
         function switchSidebarTab(tabName) {
             const tabs = { setup: 'sidebar-panel-setup', builder: 'sidebar-panel-builder', guide: 'sidebar-panel-guide', reference: 'sidebar-panel-reference' };
             const name = tabs[tabName] ? tabName : 'builder';
@@ -4314,7 +4314,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             view.innerHTML = `
                 <div class="ref-intro">
                     <h2><i class="ti ti-book"></i> Content Reference</h2>
-                    <p>Every section you can add to a study guide, with a <strong>${subjName}</strong> example (${level === 'advanced' ? 'Advanced / AP' : 'Regular'}). This page is for reference only — it doesn't change your guide. Use the <strong>Section Selector</strong> tab to add or remove sections.</p>
+                    <p>Every section you can add to a study guide, with a <strong>${subjName}</strong> example (${level === 'advanced' ? 'Advanced / AP' : 'Regular'}). This page is for reference only — it doesn't change your guide. Use the <strong>Sections</strong> tab to add or remove sections.</p>
                 </div>
                 ${REFERENCE_ORDER.map(id => {
                     const info = SECTION_INFO[id] || { name: id, desc: '' };
@@ -4344,7 +4344,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             if (card) card.scrollIntoView({ block: 'start' });
         }
 
-        // --- SECTION MANAGER (Section Selector tab) ---
+        // --- SECTION MANAGER (Sections tab) ---
         const SECTION_INFO = {
             sec1:  { name: 'Rate What You Know', desc: '<em>Topic Triage &amp; Confidence Self-Check.</em> Write 3–5 specific performance statements starting with <em>"I can..."</em> Students rate their confidence <em>before</em> opening notes, directing study time to real weak spots.' },
             sec2:  { name: 'Explain It From Memory', desc: '<em>Core Concept &amp; Process Prompts (closed-note).</em> Ask "How" and "Why" questions rather than definitions. For <strong>Regular</strong> courses, include a sentence starter; for <strong>Advanced/AP</strong>, leave open-ended.' },
