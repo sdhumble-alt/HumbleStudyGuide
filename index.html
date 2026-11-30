@@ -205,7 +205,7 @@
         /* ── SIDEBAR MODE TABS ── */
         .sidebar-tabs {
             display: grid;
-            grid-template-columns: 1fr 1fr 1fr;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: 6px;
             margin-bottom: 12px;
             position: sticky;
@@ -452,6 +452,41 @@
             cursor: grabbing;
         }
         body.sm-dragging, body.sm-dragging * { cursor: grabbing !important; }
+
+        /* ── CONTENT REFERENCE ── */
+        #reference-view { max-width: 860px; margin: 0 auto; padding: 4px 4px 24px; }
+        .ref-intro {
+            background: #ffffff;
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 14px 16px;
+            margin-bottom: 14px;
+        }
+        .ref-intro h2 { margin: 0 0 4px; font-size: 14pt; font-weight: 800; color: #1e2a3a; }
+        .ref-intro p { margin: 0; font-size: 9.5pt; color: #475569; line-height: 1.45; }
+        .ref-card {
+            background: #ffffff;
+            border: 1px solid var(--card-border);
+            border-radius: 10px;
+            padding: 14px 16px;
+            margin-bottom: 14px;
+            scroll-margin-top: 12px;
+        }
+        .ref-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+        .ref-name { font-size: 12pt; font-weight: 800; color: #1e2a3a; }
+        .ref-badge { font-size: 8pt; font-weight: 700; border-radius: 999px; padding: 2px 9px; border: 1px solid #cbd5e1; color: #475569; background: #f8fafc; white-space: nowrap; }
+        .ref-badge.on { border-color: #86efac; color: #166534; background: #f0fdf4; }
+        .ref-desc { margin: 6px 0 4px; font-size: 9.5pt; color: #334155; line-height: 1.45; }
+        .ref-for { margin: 0 0 10px; font-size: 8.5pt; color: #64748b; }
+        .ref-example-label { font-size: 8pt; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; margin-bottom: 5px; }
+        .ref-example { background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 12px; }
+        .ref-example .study-section { box-shadow: none !important; cursor: default; }
+        .ref-example table { table-layout: fixed; width: 100%; }
+        .ref-example .no-lines .wl { border-bottom-color: transparent !important; }
+        .ref-example th, .ref-example td { overflow-wrap: anywhere; }
+        .ref-jump { text-align: left; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 9px; font-size: 9pt; font-weight: 600; color: #1e2a3a; cursor: pointer; }
+        .ref-jump:hover { border-color: var(--btn-primary-bg); background: #eef3fb; }
+        @media print { #reference-view { display: none !important; } }
 
         /* ── NEW GUIDE WIZARD ── */
         .wiz-overlay {
@@ -1001,6 +1036,9 @@
                     </button>
                     <button id="tab-btn-guide" onclick="switchSidebarTab('guide')" class="tab-pill">
                         <i class="ti ti-layout-list"></i> Section Selector
+                    </button>
+                    <button id="tab-btn-reference" onclick="switchSidebarTab('reference')" class="tab-pill" title="See an example of every section (doesn't change your guide)">
+                        <i class="ti ti-book"></i> Reference
                     </button>
                 </div>
 
@@ -1691,6 +1729,48 @@ Chi-Square Test Statistic (χ²)</textarea>
                     </div>
                 </div>
 
+                <!-- TAB 4: CONTENT REFERENCE (read-only examples) -->
+                <div id="sidebar-panel-reference" style="display:none; font-size: 9.5pt; color: #334155; line-height: 1.45;">
+                    <div class="opt-group">
+                        <div class="opt-group-header">
+                            <div class="opt-group-header-left">
+                                <i class="ti ti-book"></i>
+                                <span class="opt-group-title">Content Reference</span>
+                            </div>
+                        </div>
+                        <div class="opt-group-body" style="display: flex; flex-direction: column; gap: 10px;">
+                            <p class="hint" style="margin: 0; font-size: 8.5pt; line-height: 1.4;">
+                                An example of every section appears on the right. Change the subject, level, or topic to see other examples. <strong>Nothing here changes your study guide.</strong>
+                            </p>
+                            <div class="field-row" style="margin-bottom: 0;">
+                                <label for="ref-subject">Example Subject</label>
+                                <select id="ref-subject" onchange="onReferenceSubjectChange()" class="ctrl-input"></select>
+                            </div>
+                            <div class="field-row" style="margin-bottom: 0;">
+                                <span class="lbl">Rigor Level</span>
+                                <div class="seg">
+                                    <button type="button" id="ref-lvl-regular" onclick="setReferenceLevel('regular')" class="selected">Regular</button>
+                                    <button type="button" id="ref-lvl-advanced" onclick="setReferenceLevel('advanced')">Advanced / AP</button>
+                                </div>
+                            </div>
+                            <div class="field-row" style="margin-bottom: 0;">
+                                <label for="ref-topic">Example Topic</label>
+                                <select id="ref-topic" onchange="renderReference()" class="ctrl-input"></select>
+                            </div>
+                            <button type="button" onclick="switchSidebarTab('builder')" class="btn btn-secondary btn-sm" style="justify-content: center;"><i class="ti ti-arrow-back-up"></i> Back to My Guide</button>
+                        </div>
+                    </div>
+                    <div class="opt-group">
+                        <div class="opt-group-header">
+                            <div class="opt-group-header-left">
+                                <i class="ti ti-list"></i>
+                                <span class="opt-group-title">Jump to a Section</span>
+                            </div>
+                        </div>
+                        <div class="opt-group-body" id="ref-jump-list" style="display: flex; flex-direction: column; gap: 4px;"></div>
+                    </div>
+                </div>
+
             </aside>
 
             <!-- RIGHT STAGE PANEL -->
@@ -1722,6 +1802,9 @@ Chi-Square Test Statistic (χ²)</textarea>
                 </div>
 
                 <!-- Unified Bottom Export Tray -->
+                <!-- CONTENT REFERENCE VIEW (replaces the sheet while the Reference tab is open) -->
+                <div id="reference-view" style="display: none;"></div>
+
                 <div class="export-tray">
                     <div class="btn-row">
                         <button type="button" id="btn-save-pdf" onclick="saveGuideToPdf()" class="btn btn-primary" title="Download study guide directly as a PDF file">
@@ -2856,7 +2939,7 @@ Chi-Square Test Statistic (χ²)</textarea>
         }
 
         function initCollapsibleCards() {
-            document.querySelectorAll('#sidebar-panel-builder .opt-group, #sidebar-panel-setup .opt-group').forEach(card => {
+            document.querySelectorAll('#sidebar-panel-builder .opt-group, #sidebar-panel-setup .opt-group, #sidebar-panel-reference .opt-group').forEach(card => {
                 const hdr = card.querySelector(':scope > .opt-group-header');
                 if (!hdr || hdr.querySelector('.chev')) return;
                 card.classList.add('collapsible');
@@ -4105,18 +4188,160 @@ Chi-Square Test Statistic (χ²)</textarea>
 
         // Tabs: 'setup' (presets, layout & settings), 'builder' (Content), 'guide' (Section Selector)
         function switchSidebarTab(tabName) {
-            const tabs = { setup: 'sidebar-panel-setup', builder: 'sidebar-panel-builder', guide: 'sidebar-panel-guide' };
+            const tabs = { setup: 'sidebar-panel-setup', builder: 'sidebar-panel-builder', guide: 'sidebar-panel-guide', reference: 'sidebar-panel-reference' };
             const name = tabs[tabName] ? tabName : 'builder';
             Object.keys(tabs).forEach(key => {
                 document.getElementById(tabs[key]).style.display = key === name ? 'block' : 'none';
                 document.getElementById(`tab-btn-${key}`).classList.toggle('active', key === name);
             });
+            if (name === 'reference') {
+                openReferenceView();
+            } else {
+                closeReferenceView();
+            }
             if (name === 'guide') {
                 syncGuideDocsVisibility();
                 renderSectionManager();
-            } else {
+            } else if (name !== 'reference') {
                 requestAnimationFrame(autosizeAllTextareas);
             }
+        }
+
+        // --- CONTENT REFERENCE: read-only examples of every section ---
+        let referenceOpen = false;
+        let referenceScrollBack = 0;
+        const REFERENCE_ORDER = ['sec1', 'sec2', 'sec3', 'sec4', 'sec5', 'sec6', 'sec7', 'sec8', 'sec9', 'sec10', 'sec11', 'sec13', 'sec12'];
+
+        function referenceLevel() {
+            return document.getElementById('ref-lvl-advanced').classList.contains('selected') ? 'advanced' : 'regular';
+        }
+
+        function fillReferenceTopics() {
+            const subj = document.getElementById('ref-subject').value;
+            const sel = document.getElementById('ref-topic');
+            sel.innerHTML = getSubjectTopics(subj, referenceLevel()).map((t, i) => `<option value="${i}">${escapeHtml(t.title)}</option>`).join('');
+        }
+
+        function onReferenceSubjectChange() { fillReferenceTopics(); renderReference(); }
+
+        function setReferenceLevel(level) {
+            document.getElementById('ref-lvl-regular').classList.toggle('selected', level === 'regular');
+            document.getElementById('ref-lvl-advanced').classList.toggle('selected', level === 'advanced');
+            fillReferenceTopics();
+            renderReference();
+        }
+
+        function openReferenceView() {
+            const subjSel = document.getElementById('ref-subject');
+            if (!subjSel.options.length) {
+                subjSel.innerHTML = document.getElementById('preset-subject').innerHTML;
+                subjSel.value = state.subject || 'science';
+                setReferenceLevel(state.level === 'advanced' ? 'advanced' : 'regular');   // fills topics + renders
+            } else {
+                renderReference();
+            }
+            if (referenceOpen) return;
+            referenceOpen = true;
+            const viewport = document.getElementById('preview-viewport');
+            referenceScrollBack = viewport.scrollTop;
+            ['.preview-bar', '#page-overflow-warning', '#paper-wrapper', '.export-tray'].forEach(sel => {
+                const el = document.querySelector(`#preview-viewport ${sel}`);
+                if (el) { el.dataset.refHidden = el.style.display; el.style.display = 'none'; }
+            });
+            document.getElementById('reference-view').style.display = 'block';
+            viewport.scrollTop = 0;
+        }
+
+        function closeReferenceView() {
+            if (!referenceOpen) return;
+            referenceOpen = false;
+            document.getElementById('reference-view').style.display = 'none';
+            ['.preview-bar', '#page-overflow-warning', '#paper-wrapper', '.export-tray'].forEach(sel => {
+                const el = document.querySelector(`#preview-viewport ${sel}`);
+                if (el) { el.style.display = el.dataset.refHidden || ''; delete el.dataset.refHidden; }
+            });
+            // The sheet was hidden, so lay it out again before showing it
+            applyPageBreakProtection();
+            applyAutoScale();
+            document.getElementById('preview-viewport').scrollTop = referenceScrollBack;
+        }
+
+        // Render every section with the chosen subject's examples, then put the teacher's guide back
+        // exactly as it was (no undo step, no saved-settings change).
+        function buildReferenceExamples(subj, level, topicIdx) {
+            clearTimeout(historyDebounceTimer);
+            commitHistoryEntry();
+            const snap = captureSnapshot();
+            const keepActive = activeSheetCardId;
+            const examples = {};
+            isApplyingHistory = true;
+            try {
+                document.getElementById('preset-subject').value = subj;
+                state.level = level;
+                state.diagramImageDataUrl = null;
+                loadSubjectLevelPreset(topicIdx);
+                document.getElementById('sec3-mode').value = 'both';
+                state.sectionOrder = [...REFERENCE_ORDER];
+                DEFAULT_SECTION_ORDER.forEach(id => { document.getElementById(`enable-${id}`).checked = true; });
+                renderPreview();
+                document.querySelectorAll('#paper-content .study-section[data-sec]').forEach(sec => {
+                    const clone = sec.cloneNode(true);
+                    clone.classList.remove('sheet-active');
+                    clone.style.marginTop = '';
+                    const h2 = clone.querySelector('h2');
+                    if (h2) h2.textContent = h2.textContent.replace(/^Part\s+\d+:\s*/, '');
+                    examples[sec.dataset.sec] = clone.outerHTML;
+                });
+            } finally {
+                isApplyingHistory = false;
+                applySnapshot(snap);
+                activeSheetCardId = keepActive;
+                if (keepActive) setActiveSheetPart(keepActive);
+            }
+            return examples;
+        }
+
+        function renderReference() {
+            const subj = document.getElementById('ref-subject').value || 'science';
+            const level = referenceLevel();
+            const topicIdx = parseInt(document.getElementById('ref-topic').value, 10) || 0;
+            const examples = buildReferenceExamples(subj, level, topicIdx);
+            const subjName = escapeHtml(subjectLabel(subj));
+            const recommendedFor = id => Object.keys(SUBJECT_RECOMMENDED_SECTIONS)
+                .filter(k => k !== 'other' && SUBJECT_RECOMMENDED_SECTIONS[k].includes(id))
+                .map(k => escapeHtml(subjectLabel(k)));
+            const view = document.getElementById('reference-view');
+            view.innerHTML = `
+                <div class="ref-intro">
+                    <h2><i class="ti ti-book"></i> Content Reference</h2>
+                    <p>Every section you can add to a study guide, with a <strong>${subjName}</strong> example (${level === 'advanced' ? 'Advanced / AP' : 'Regular'}). This page is for reference only — it doesn't change your guide. Use the <strong>Section Selector</strong> tab to add or remove sections.</p>
+                </div>
+                ${REFERENCE_ORDER.map(id => {
+                    const info = SECTION_INFO[id] || { name: id, desc: '' };
+                    const name = document.getElementById(`title-${id}`).value || info.name;
+                    const rec = recommendedFor(id);
+                    return `
+                    <div class="ref-card" id="ref-${id}">
+                        <div class="ref-head">
+                            <span class="ref-name">${escapeHtml(name)}</span>
+                            <span class="ref-badge ${isSectionEnabled(id) ? 'on' : ''}">${isSectionEnabled(id) ? 'On your guide' : 'Not on your guide'}</span>
+                        </div>
+                        <p class="ref-desc">${info.desc}</p>
+                        <p class="ref-for">${rec.length ? `<strong>Recommended for:</strong> ${rec.join(', ')}` : (id === 'sec12' || id === 'sec1' ? '<strong>Included in every guide by default.</strong>' : 'Available for any subject.')}</p>
+                        <div class="ref-example-label">Example</div>
+                        <div class="ref-example" style="font-family: var(--sheet-font, 'Inter', sans-serif);">${examples[id] || ''}</div>
+                    </div>`;
+                }).join('')}`;
+            view.style.setProperty('--sheet-font', state.font);
+            document.getElementById('ref-jump-list').innerHTML = REFERENCE_ORDER.map(id => {
+                const name = document.getElementById(`title-${id}`).value || (SECTION_INFO[id] || {}).name || id;
+                return `<button type="button" class="ref-jump" onclick="jumpToReference('${id}')">${escapeHtml(name)}</button>`;
+            }).join('');
+        }
+
+        function jumpToReference(id) {
+            const card = document.getElementById(`ref-${id}`);
+            if (card) card.scrollIntoView({ block: 'start' });
         }
 
         // --- SECTION MANAGER (Section Selector tab) ---
