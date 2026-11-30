@@ -1185,7 +1185,7 @@
                         </div>
                         <div class="opt-group-body" style="display: flex; flex-direction: column; gap: 8px;">
                             <p class="hint" style="margin: 0; font-size: 8.5pt; line-height: 1.4;">
-                                Your settings save automatically in this browser: subject &amp; rigor level, active sections &amp; order, section titles &amp; instructions, font &amp; size, layout, page target, pen colors, confidence scale, table/bank options, answer space, and your New-guide wizard defaults. Guide content is not included — use <strong>Save</strong> / <strong>Open</strong> in the top bar for full guides.
+                                Your settings save automatically in this browser: subject &amp; rigor level, active sections &amp; order, section titles &amp; instructions, font &amp; size, layout, page target, pen colors, confidence scale, table/bank options, answer space, and your New-guide wizard defaults. Your current guide is also kept in this browser so you can pick up where you left off. Settings files don't include guide content — use <strong>Save</strong> / <strong>Open</strong> in the top bar to keep or share full guides.
                             </p>
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
                                 <button type="button" onclick="saveSettingsToFile()" class="btn btn-secondary btn-sm"><i class="ti ti-download"></i> Save Settings File</button>
@@ -2219,7 +2219,78 @@ Chi-Square Test Statistic (χ²)</textarea>
                 } catch (err) {
                     setSettingsStatus('Settings could not be saved in this browser (storage is blocked). Use Save Settings File instead.');
                 }
+                saveGuideLocal();
             }, 300);
+        }
+
+        // --- CURRENT GUIDE AUTO-SAVE (so the guide can be resumed after reloading) ---
+        const GUIDE_STORAGE_KEY = 'humbleStudyGuide.currentGuide.v1';
+        let guideAutosaveReady = false;   // stays off until the teacher answers the "continue?" popup
+
+        function saveGuideLocal() {
+            if (!guideAutosaveReady) return;
+            const record = { savedAt: Date.now(), snapshot: captureSnapshot() };
+            try {
+                localStorage.setItem(GUIDE_STORAGE_KEY, JSON.stringify(record));
+            } catch (err) {
+                // Usually too big because of uploaded images: keep the guide, drop the images
+                try {
+                    const slim = JSON.parse(JSON.stringify(record));
+                    slim.snapshot.state.diagramImageDataUrl = null;
+                    (slim.snapshot.state.extraDiagrams || []).forEach(d => { d.image = null; });
+                    slim.imagesDropped = true;
+                    localStorage.setItem(GUIDE_STORAGE_KEY, JSON.stringify(slim));
+                } catch (err2) { /* storage blocked: nothing to do */ }
+            }
+        }
+
+        function loadGuideLocal() {
+            try {
+                const raw = localStorage.getItem(GUIDE_STORAGE_KEY);
+                const rec = raw ? JSON.parse(raw) : null;
+                return rec && rec.snapshot && rec.snapshot.state ? rec : null;
+            } catch (err) {
+                return null;
+            }
+        }
+
+        function timeAgoText(ms) {
+            const mins = Math.round((Date.now() - ms) / 60000);
+            if (mins < 1) return 'just now';
+            if (mins < 60) return `${mins} minute${mins === 1 ? '' : 's'} ago`;
+            const hrs = Math.round(mins / 60);
+            if (hrs < 24) return `${hrs} hour${hrs === 1 ? '' : 's'} ago`;
+            const days = Math.round(hrs / 24);
+            return days === 1 ? 'yesterday' : `${days} days ago`;
+        }
+
+        let pendingResume = null;
+
+        function showResumePrompt(rec) {
+            pendingResume = rec;
+            const f = rec.snapshot.fields || {};
+            const title = (f['input-title'] || '').trim() || 'Untitled study guide';
+            const sub = (f['input-subtitle'] || '').trim();
+            document.getElementById('resume-guide-name').innerHTML =
+                `<strong>${escapeHtml(title)}</strong>${sub ? ` <span style="color: #64748b;">— ${escapeHtml(sub)}</span>` : ''}`;
+            document.getElementById('resume-guide-time').textContent = `Last edited ${timeAgoText(rec.savedAt)}${rec.imagesDropped ? ' (uploaded images were too large to keep)' : ''}.`;
+            document.getElementById('resume-overlay').classList.add('open');
+            document.getElementById('btn-resume-continue').focus();
+        }
+
+        // Both choices first bring back the previous guide, so cancelling the New wizard never loses it
+        function resumePreviousGuide(startNew) {
+            const rec = pendingResume;
+            pendingResume = null;
+            document.getElementById('resume-overlay').classList.remove('open');
+            if (rec) {
+                applySnapshot(rec.snapshot);
+                historyStack = [];
+                historyIndex = -1;
+            }
+            guideAutosaveReady = true;
+            recordHistory(true);
+            if (startNew) openWizard();
         }
 
         function loadSettingsLocal() {
@@ -2865,8 +2936,10 @@ Chi-Square Test Statistic (χ²)</textarea>
             } else if (wiz.step === 4) {
                 wizPrefillTitle();
                 body.innerHTML = `
-                    <p class="wiz-h">Name your study guide</p>
-                    <p class="wiz-sub">These appear at the top of the sheet. You can change them later on the Content tab.</p>
+                    <p class="wiz-h">${wiz.blankShortcut ? 'Name your blank study guide' : 'Name your study guide'}</p>
+                    <p class="wiz-sub">${wiz.blankShortcut
+                        ? 'It starts with just <strong>Rate What You Know</strong> and <strong>My Study Plan</strong>. Add more sections anytime from the <strong>Sections</strong> tab.'
+                        : 'These appear at the top of the sheet. You can change them later on the Content tab.'}</p>
                     <div style="display: flex; flex-direction: column; gap: 12px; max-width: 520px;">
                         <div class="field-row" style="margin-bottom: 0;">
                             <label for="wiz-title-input">Study Guide Title</label>
@@ -2909,6 +2982,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             }
             body.scrollTop = keepScroll;
             document.getElementById('wiz-back').style.visibility = wiz.step === 1 ? 'hidden' : 'visible';
+            document.getElementById('wiz-blank').style.display = wiz.step === 4 ? 'none' : '';
             const next = document.getElementById('wiz-next');
             next.innerHTML = wiz.step === 4 ? '<i class="ti ti-check"></i> Create Study Guide' : 'Next <i class="ti ti-arrow-right"></i>';
             if (wiz.step === 4) {
@@ -2918,7 +2992,33 @@ Chi-Square Test Statistic (χ²)</textarea>
             next.disabled = wiz.step === 2 && wiz.selected.length === 0;
         }
 
-        function wizBack() { if (wiz && wiz.step > 1) { wiz.step -= 1; document.getElementById('wiz-body').scrollTop = 0; wizRender(); } }
+        // "Create Blank": jump to the Title step with only Rate What You Know + My Study Plan, no examples
+        function wizCreateBlank() {
+            if (!wiz) return;
+            wiz.blankShortcut = { fromStep: wiz.step, selected: [...wiz.selected], examples: wiz.examples, title: wiz.title, subtitle: wiz.subtitle, titleEdited: wiz.titleEdited };
+            wiz.selected = ['sec1', 'sec12'];
+            wiz.examples = false;
+            wiz.titleEdited = false;
+            wiz.step = 4;
+            document.getElementById('wiz-body').scrollTop = 0;
+            wizRender();
+        }
+
+        function wizBack() {
+            if (!wiz || wiz.step <= 1) return;
+            if (wiz.blankShortcut) {
+                // Undo the shortcut and return to where the teacher was
+                const b = wiz.blankShortcut;
+                wiz.blankShortcut = null;
+                wiz.selected = b.selected; wiz.examples = b.examples;
+                wiz.title = b.title; wiz.subtitle = b.subtitle; wiz.titleEdited = b.titleEdited;
+                wiz.step = b.fromStep;
+            } else {
+                wiz.step -= 1;
+            }
+            document.getElementById('wiz-body').scrollTop = 0;
+            wizRender();
+        }
         function wizNext() {
             if (!wiz) return;
             if (wiz.step === 2 && !wiz.selected.length) return;
@@ -2927,13 +3027,16 @@ Chi-Square Test Statistic (χ²)</textarea>
         }
 
         function wizFinish() {
+            if (wiz.title === undefined) wizPrefillTitle();   // in case the Title step was skipped
             const w = wiz;
-            // 1) Save (or forget) the wizard defaults the teacher chose
+            // 1) Save (or forget) the wizard defaults the teacher chose (not for the "Create Blank" shortcut)
             const prefs = JSON.parse(JSON.stringify(wizardPrefs));
+            if (!w.blankShortcut) {
             if (w.saveSubject) { prefs.subject = w.subject; prefs.level = w.level; } else { delete prefs.subject; delete prefs.level; }
             prefs.sectionsBySubject = prefs.sectionsBySubject || {};
             if (w.saveSections) prefs.sectionsBySubject[w.subject] = [...w.selected]; else delete prefs.sectionsBySubject[w.subject];
             if (w.saveExamples) prefs.includeExamples = w.examples; else delete prefs.includeExamples;
+            }
             wizardPrefs = sanitizeWizardPrefs(prefs);
 
             // 2) Build the new guide as a single undo step
@@ -6715,6 +6818,7 @@ Chi-Square Test Statistic (χ²)</textarea>
         });
 
         window.addEventListener('DOMContentLoaded', () => {
+            const previousGuide = loadGuideLocal();   // read first, before any auto-save runs
             initCollapsibleCards();
             // Content tab: every card starts collapsed (expand one, or click its part on the sheet)
             setAllCardsCollapsed(true);
@@ -6722,6 +6826,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             document.addEventListener('keydown', e => {
                 if (e.key === 'Escape' && document.getElementById('wizard-overlay').classList.contains('open') && !smDrag) closeWizard();
                 if (e.key === 'Escape' && document.getElementById('rename-overlay').classList.contains('open')) closeRenameSections();
+                if (e.key === 'Escape' && document.getElementById('resume-overlay').classList.contains('open')) resumePreviousGuide(false);
                 if (e.key === 'Enter' && wiz && wiz.step === 4 && e.target.matches('#wiz-title-input, #wiz-subtitle-input')) wizNext();
                 if (e.key === 'Enter' && document.getElementById('rename-overlay').classList.contains('open') && e.target.matches('#rename-body input')) saveRenameSections();
             });
@@ -6740,8 +6845,39 @@ Chi-Square Test Statistic (χ²)</textarea>
                 recordHistory(true);
                 setSettingsStatus('Restored your saved settings from this browser.');
             }
+            if (previousGuide) {
+                showResumePrompt(previousGuide);
+            } else {
+                guideAutosaveReady = true;
+                saveGuideLocal();
+            }
         });
     </script>
+    <!-- CONTINUE OR START NEW (shown when the page loads with a saved guide) -->
+    <div id="resume-overlay" class="wiz-overlay" role="dialog" aria-modal="true" aria-labelledby="resume-title">
+        <div class="wiz-card" style="width: min(520px, 100%);">
+            <div class="wiz-head">
+                <div>
+                    <div id="resume-title" class="wiz-title">Welcome back!</div>
+                    <p class="wiz-sub" style="margin: 4px 0 0;">Would you like to keep working on your last study guide, or start a new one?</p>
+                </div>
+            </div>
+            <div class="wiz-body">
+                <div style="display: flex; align-items: center; gap: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px;">
+                    <i class="ti ti-file-text" style="font-size: 26px; color: var(--btn-primary-bg);"></i>
+                    <div style="min-width: 0;">
+                        <div id="resume-guide-name" style="font-size: 10pt; color: #1e2a3a;"></div>
+                        <div id="resume-guide-time" style="font-size: 8.5pt; color: #64748b; margin-top: 2px;"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="wiz-foot">
+                <button type="button" class="btn btn-secondary" onclick="resumePreviousGuide(true)"><i class="ti ti-file-plus"></i> Start a New Guide</button>
+                <button type="button" id="btn-resume-continue" class="btn btn-primary" onclick="resumePreviousGuide(false)"><i class="ti ti-arrow-right"></i> Continue Where I Left Off</button>
+            </div>
+        </div>
+    </div>
+
     <!-- RENAME SECTIONS -->
     <div id="rename-overlay" class="wiz-overlay" role="dialog" aria-modal="true" aria-labelledby="rename-title">
         <div class="wiz-card" style="width: min(640px, 100%);">
@@ -6775,7 +6911,10 @@ Chi-Square Test Statistic (χ²)</textarea>
             </div>
             <div id="wiz-body" class="wiz-body"></div>
             <div class="wiz-foot">
-                <button type="button" class="btn btn-secondary" onclick="closeWizard()">Cancel</button>
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" class="btn btn-secondary" onclick="closeWizard()">Cancel</button>
+                    <button type="button" id="wiz-blank" class="btn btn-secondary" onclick="wizCreateBlank()" title="Skip ahead: a blank guide with just Rate What You Know and My Study Plan"><i class="ti ti-file"></i> Create Blank</button>
+                </div>
                 <div style="display: flex; gap: 8px;">
                     <button type="button" id="wiz-back" class="btn btn-secondary" onclick="wizBack()"><i class="ti ti-arrow-left"></i> Back</button>
                     <button type="button" id="wiz-next" class="btn btn-primary" onclick="wizNext()">Next <i class="ti ti-arrow-right"></i></button>
