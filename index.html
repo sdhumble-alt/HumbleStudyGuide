@@ -970,7 +970,8 @@
         /* Print Media Rules */
         @media print {
             @page {
-                size: letter portrait;
+                /* No forced paper size: setting one makes Chrome lock its print options (e.g. Two-sided).
+                   The sheet is laid out for Letter width, so the printer's normal Letter paper is used. */
                 margin: 0;
             }
             html, body {
@@ -1100,10 +1101,13 @@
                                     <span class="lbl">Rigor Level</span>
                                     <div class="seg">
                                         <button type="button" id="btn-lvl-regular" onclick="setCourseLevel('regular')" class="selected">Regular</button>
-                                        <button type="button" id="btn-lvl-advanced" onclick="setCourseLevel('advanced')">Advanced / AP</button>
+                                        <button type="button" id="btn-lvl-advanced" onclick="setCourseLevel('advanced')">Advanced</button>
                                     </div>
                                 </div>
                             </div>
+                            <p class="hint" style="margin: 8px 0 0; font-size: 8.5pt; line-height: 1.4;">
+                                <i class="ti ti-info-circle"></i> Subject and rigor level only change the <strong>sample items</strong> the app fills in (and the subject-specific prompts). They don't limit which sections or settings you can use.
+                            </p>
                         </div>
                     </div>
 
@@ -1810,7 +1814,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                                 <span class="lbl">Rigor Level</span>
                                 <div class="seg">
                                     <button type="button" id="ref-lvl-regular" onclick="setReferenceLevel('regular')" class="selected">Regular</button>
-                                    <button type="button" id="ref-lvl-advanced" onclick="setReferenceLevel('advanced')">Advanced / AP</button>
+                                    <button type="button" id="ref-lvl-advanced" onclick="setReferenceLevel('advanced')">Advanced</button>
                                 </div>
                             </div>
                             <div class="field-row" style="margin-bottom: 0;">
@@ -2958,11 +2962,11 @@ Chi-Square Test Statistic (χ²)</textarea>
                     <p class="wiz-h" style="margin-top: 16px;">Rigor level</p>
                     <div class="seg" style="max-width: 320px;">
                         <button type="button" class="${wiz.level === 'regular' ? 'selected' : ''}" onclick="wizSetLevel('regular')">Regular</button>
-                        <button type="button" class="${wiz.level === 'advanced' ? 'selected' : ''}" onclick="wizSetLevel('advanced')">Advanced / AP</button>
+                        <button type="button" class="${wiz.level === 'advanced' ? 'selected' : ''}" onclick="wizSetLevel('advanced')">Advanced</button>
                     </div>
                     <label class="wiz-save">
                         <input type="checkbox" ${wiz.saveSubject ? 'checked' : ''} onchange="wiz.saveSubject = this.checked">
-                        <span>Save <strong>${subjName}</strong> (${wiz.level === 'advanced' ? 'Advanced / AP' : 'Regular'}) as my default for new study guides</span>
+                        <span>Save <strong>${subjName}</strong> (${wiz.level === 'advanced' ? 'Advanced' : 'Regular'}) as my default for new study guides</span>
                     </label>`;
             } else if (wiz.step === 2) {
                 const off = DEFAULT_SECTION_ORDER.filter(id => !wiz.selected.includes(id));
@@ -3027,7 +3031,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                     <div class="wiz-subjects" style="grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));">
                         <button type="button" class="wiz-option ${wiz.examples ? 'selected' : ''}" onclick="wizSetExamples(true)">
                             <i class="ti ti-bulb"></i> Include ${subjName} examples
-                            <small>Every section is filled with sample ${wiz.level === 'advanced' ? 'Advanced / AP' : 'Regular'} content you can edit.</small>
+                            <small>Every section is filled with sample ${wiz.level === 'advanced' ? 'Advanced' : 'Regular'} content you can edit.</small>
                         </button>
                         <button type="button" class="wiz-option ${!wiz.examples ? 'selected' : ''}" onclick="wizSetExamples(false)">
                             <i class="ti ti-file"></i> Start blank
@@ -3633,11 +3637,15 @@ Chi-Square Test Statistic (χ²)</textarea>
                 </div>`;
             const rows = [];
             let rest = labels;
-            if (labels[0] === 'Name') { rows.push(field('Name', '')); rest = labels.slice(1); }
+            if (labels.length === 2 && labels[0] === 'Name' && labels[1] === 'Per') {
+                // Just Name and Per (Per is short): one line
+                rows.push(`<div class="flex items-center gap-3">${field('Name', 'flex-1')}${field('Per', 'w-20')}</div>`);
+                rest = [];
+            } else if (labels[0] === 'Name') { rows.push(field('Name', '')); rest = labels.slice(1); }
             for (let i = 0; i < rest.length; i += 2) {
                 rows.push(`<div class="flex items-center gap-3">${field(rest[i], 'flex-1')}${rest[i + 1] ? field(rest[i + 1], rest[i + 1] === 'Per' ? 'w-20' : 'flex-1') : ''}</div>`);
             }
-            return `<div class="w-64 shrink-0 border border-slate-400 rounded-lg p-2 bg-slate-50/60 text-xs space-y-1.5">${rows.join('')}</div>`;
+            return `<div class="border border-slate-400 rounded-lg p-2 bg-slate-50/60 text-xs space-y-1.5" style="flex: 1 0 40%; min-width: 40%; max-width: 60%;">${rows.join('')}</div>`;
         }
 
         function formatSectionHeading(rawTitle, dynamicNumber) {
@@ -4167,7 +4175,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                 <!-- Study Guide Top Banner & Student Header -->
                 <div class="border-b-2 border-slate-900 pb-3 mb-4 sheet-jump" data-jump="header" title="Click to edit the title &amp; header">
                     <div class="flex items-start justify-between gap-4">
-                        <div>
+                        <div style="flex: 0 1 auto; min-width: 0; max-width: 60%;">
                             ${subtitle.trim() ? `<p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-0.5">${escapeHtml(subtitle)}</p>` : ''}
                             <h1 class="text-xl font-extrabold text-slate-950 tracking-tight leading-snug">${escapeHtml(title)}</h1>
                         </div>
@@ -4179,7 +4187,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                     ${showTwoPen ? `
                         <div class="mt-2.5 bg-gray-100 border border-gray-400 text-black rounded-lg px-3 py-1.5 flex items-center justify-between gap-3 text-[11px]">
                             <span class="font-extrabold tracking-wide uppercase text-black whitespace-nowrap">Two-Color Retrieval Protocol:</span>
-                            <span class="font-normal text-black"><strong class="font-bold text-black">Step 1 (${escapeHtml(pen1Color)}):</strong> Complete from memory. &nbsp;|&nbsp; <strong class="font-bold text-black">Step 2 (${escapeHtml(pen2Color)}):</strong> Check notes &amp; fill gaps.</span>
+                            <span class="font-normal text-black"><strong class="font-bold text-black">Pen 1 (${escapeHtml(pen1Color)}):</strong> Complete from memory. &nbsp;|&nbsp; <strong class="font-bold text-black">Pen 2 (${escapeHtml(pen2Color)}):</strong> Check notes &amp; fill gaps.</span>
                         </div>
                     ` : ''}
                 </div>
@@ -4560,7 +4568,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                         <button type="button" class="btn btn-secondary btn-sm" onclick="printReference()"><i class="ti ti-printer"></i> Print</button>
                     </div>
                     <h2><i class="ti ti-book"></i> Content Reference</h2>
-                    <p>Every section you can add to a study guide, with a <strong>${subjName}</strong> example (${level === 'advanced' ? 'Advanced / AP' : 'Regular'}). This page is for reference only — it doesn't change your guide. Use the <strong>Sections</strong> tab to add or remove sections.</p>
+                    <p>Every section you can add to a study guide, with a <strong>${subjName}</strong> example (${level === 'advanced' ? 'Advanced' : 'Regular'}). This page is for reference only — it doesn't change your guide. Use the <strong>Sections</strong> tab to add or remove sections.</p>
                 </div>
                 ${REFERENCE_ORDER.map(id => {
                     const info = SECTION_INFO[id] || { name: id, desc: '' };
@@ -4590,7 +4598,7 @@ Chi-Square Test Statistic (χ²)</textarea>
         function addReferencePrintMargins() {
             if (!referenceOpen || refPrintStyle) return;
             refPrintStyle = document.createElement('style');
-            refPrintStyle.textContent = '@page { size: letter portrait; margin: 0.5in; }';
+            refPrintStyle.textContent = '@page { margin: 0.5in; }';
             document.head.appendChild(refPrintStyle);
         }
         function removeReferencePrintMargins() {
