@@ -1049,15 +1049,14 @@
                                     </div>
                                 </div>
                                 <div class="field-row" style="margin-bottom: 0;">
-                                    <span class="lbl">Page Target</span>
+                                    <span class="lbl">Page Count</span>
                                     <div class="seg">
-                                        <button type="button" id="btn-pages-1" onclick="setMaxPages(1)">1 Page</button>
-                                        <button type="button" id="btn-pages-2" onclick="setMaxPages(2)" class="selected">2 Pages</button>
-                                        <button type="button" id="btn-pages-other" onclick="setMaxPages('other')">Other</button>
+                                        <button type="button" id="btn-pages-dynamic" onclick="setPageMode('dynamic')" class="selected" title="Use as many pages as the content needs, at full size">Dynamic</button>
+                                        <button type="button" id="btn-pages-fixed" onclick="setPageMode('fixed')" title="Lock the guide to a set number of pages (content shrinks to fit)">Fixed</button>
                                     </div>
                                     <div id="custom-pages-row" style="display: none; align-items: center; gap: 6px; margin-top: 5px;">
-                                        <label for="input-custom-pages" style="font-size: 8pt; white-space: nowrap;">Max pages:</label>
-                                        <input type="number" id="input-custom-pages" value="3" min="1" max="10" oninput="setCustomMaxPages(this.value)" class="ctrl-input" style="padding: 3px 6px; font-size: 8.5pt;">
+                                        <label for="input-custom-pages" style="font-size: 8pt; white-space: nowrap;">Number of pages:</label>
+                                        <input type="number" id="input-custom-pages" value="2" min="1" max="10" oninput="setCustomMaxPages(this.value)" class="ctrl-input" style="padding: 3px 6px; font-size: 8.5pt;">
                                     </div>
                                 </div>
                             </div>
@@ -1293,7 +1292,7 @@
                             <div class="opt-group-body" style="display: flex; flex-direction: column; gap: 10px;">
                                 <input type="text" id="instr-sec3" oninput="onFieldEdit()" value="Draw and label the model from memory, then complete the comparison table." placeholder="Optional section instructions..." class="ctrl-input" style="font-size: 8.5pt; color: #64748b;">
                                 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                                    <label for="sec3-mode" class="lbl" style="margin: 0;">Include</label>
+                                    <label for="sec3-mode" class="lbl" style="margin: 0;">Activity 1</label>
                                     <select id="sec3-mode" onchange="onSec3ModeChange()" class="ctrl-input" style="width: auto; padding: 3px 6px; font-size: 8.5pt;">
                                         <option value="both" selected>Drawing &amp; Comparison Table</option>
                                         <option value="drawing">Drawing only</option>
@@ -1338,6 +1337,13 @@
                                             <textarea id="matrix-rows" rows="3" oninput="onFieldEdit()" class="ctrl-input" placeholder="One comparison row per line"></textarea>
                                         </div>
                                     </div>
+                                </div>
+                                <div id="editor-dual-extras" style="display: flex; flex-direction: column; gap: 8px;"></div>
+                                <div style="border-top: 1px solid var(--card-header-border); padding-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px;">
+                                    <span class="lbl" style="margin: 0 4px 0 0;">Add another:</span>
+                                    <button type="button" class="btn btn-secondary btn-sm" onclick="addDualBlock('drawing')"><i class="ti ti-pencil"></i> Drawing</button>
+                                    <button type="button" class="btn btn-secondary btn-sm" onclick="addDualBlock('comparison')"><i class="ti ti-table"></i> Comparison</button>
+                                    <button type="button" class="btn btn-secondary btn-sm" onclick="addDualBlock('both')"><i class="ti ti-layout-rows"></i> Draw &amp; Compare</button>
                                 </div>
                             </div>
                         </div>
@@ -1384,6 +1390,8 @@
                                     <label for="input-diagram-count" style="margin: 0;">Number of numbered callout lines (bank hidden)</label>
                                     <input type="number" id="input-diagram-count" min="1" max="15" value="5" oninput="onFieldEdit()" class="ctrl-input" style="width: 70px; padding: 4px 6px;">
                                 </div>
+                                <div id="editor-extra-extraDiagrams" style="display: flex; flex-direction: column; gap: 8px;"></div>
+                                <button type="button" onclick="addExtraItem('extraDiagrams')" class="btn btn-secondary btn-sm" style="align-self: flex-start;"><i class="ti ti-plus"></i> Add Diagram</button>
                             </div>
                         </div>
 
@@ -1418,6 +1426,8 @@ Effector carries out response to restore homeostasis</textarea>
                                     <label>Causal Justification Prompt</label>
                                     <input type="text" id="input-sequence-why" oninput="onFieldEdit()" value="Explain WHY step 2 is necessary before step 3 can occur:" class="ctrl-input" placeholder="e.g., Explain why step 2 comes before step 3:">
                                 </div>
+                                <div id="editor-extra-extraSequences" style="display: flex; flex-direction: column; gap: 8px;"></div>
+                                <button type="button" onclick="addExtraItem('extraSequences')" class="btn btn-secondary btn-sm" style="align-self: flex-start;"><i class="ti ti-plus"></i> Add Sequence</button>
                             </div>
                         </div>
 
@@ -1449,6 +1459,8 @@ Effector carries out response to restore homeostasis</textarea>
                                     <label>Student Diagnosis Instructions</label>
                                     <input type="text" id="input-error-prompt" oninput="onFieldEdit()" value="Identify the scientific misconception above, explain why it is incorrect, and rewrite a valid statement:" class="ctrl-input" placeholder="e.g., Explain what is wrong and fix it:">
                                 </div>
+                                <div id="editor-extra-extraMistakes" style="display: flex; flex-direction: column; gap: 8px;"></div>
+                                <button type="button" onclick="addExtraItem('extraMistakes')" class="btn btn-secondary btn-sm" style="align-self: flex-start;"><i class="ti ti-plus"></i> Add Mistake</button>
                             </div>
                         </div>
 
@@ -1484,6 +1496,8 @@ Effector carries out response to restore homeostasis</textarea>
                                     <label>Source Text / Data Summary (leave blank to attach graph)</label>
                                     <textarea id="input-decoder-source" rows="2" oninput="onFieldEdit()" class="ctrl-input" placeholder="Paste a quote, data summary, or leave blank to attach a graph">Data Summary: Enzyme X shows peak reaction velocity at 37°C and pH 7.4. Above 55°C, reaction rate drops permanently to 0%.</textarea>
                                 </div>
+                                <div id="editor-extra-extraEvidence" style="display: flex; flex-direction: column; gap: 8px;"></div>
+                                <button type="button" onclick="addExtraItem('extraEvidence')" class="btn btn-secondary btn-sm" style="align-self: flex-start;"><i class="ti ti-plus"></i> Add Evidence</button>
                             </div>
                         </div>
 
@@ -1754,8 +1768,9 @@ Chi-Square Test Statistic (χ²)</textarea>
             font: "'Inter', sans-serif",
             fontSize: 'md',
             columns: 1,
-            maxPages: 2,
+            maxPages: 2,           // page count used when pageMode is 'fixed'
             pageTargetMode: '2',
+            pageMode: 'dynamic',   // 'dynamic' = as many pages as needed; 'fixed' = shrink to maxPages
             keepTogether: true,
             sectionOrder: [...DEFAULT_SECTION_ORDER],
             triageScale: normalizeTriageScale(DEFAULT_TRIAGE_SCALE),
@@ -1765,6 +1780,11 @@ Chi-Square Test Statistic (χ²)</textarea>
             scenarios: [],
             problems: [],
             problemLines: [],
+            extraDualBlocks: [],   // extra Draw It & Compare It activities
+            extraDiagrams: [],     // extra Label the Diagram diagrams
+            extraSequences: [],    // extra Put It in Order sequences
+            extraMistakes: [],     // extra Find the Mistake items
+            extraEvidence: [],     // extra Read the Evidence sources
             scenarioLines: [],
             clusters: []
         };
@@ -1882,6 +1902,11 @@ Chi-Square Test Statistic (χ²)</textarea>
                     if (!snap.fields || !(id in snap.fields)) document.getElementById(id).value = SPACE_DEFAULTS[id];
                 });
                 // Older guides don't store the Formula/Rules standard name: work it out from the saved name
+                if (!Array.isArray(snap.state.extraDualBlocks)) state.extraDualBlocks = [];
+                if (!Array.isArray(snap.state.extraDiagrams)) state.extraDiagrams = [];
+                if (!Array.isArray(snap.state.extraSequences)) state.extraSequences = [];
+                if (!Array.isArray(snap.state.extraMistakes)) state.extraMistakes = [];
+                if (!Array.isArray(snap.state.extraEvidence)) state.extraEvidence = [];
                 if (snap.state.sec10Standard === undefined) {
                     const saved = ((snap.fields && snap.fields['title-sec10']) || '').trim();
                     const mapped = OLD_SECTION_TITLES[saved] || saved;
@@ -1917,14 +1942,8 @@ Chi-Square Test Statistic (χ²)</textarea>
                 document.getElementById('btn-col-1').classList.toggle('selected', state.columns === 1);
                 document.getElementById('btn-col-2').classList.toggle('selected', state.columns === 2);
 
-                const targetMode = state.pageTargetMode || (state.maxPages === 1 ? '1' : state.maxPages === 2 ? '2' : 'other');
-                document.getElementById('btn-pages-1').classList.toggle('selected', targetMode === '1');
-                document.getElementById('btn-pages-2').classList.toggle('selected', targetMode === '2');
-                document.getElementById('btn-pages-other').classList.toggle('selected', targetMode === 'other');
-                const customRow = document.getElementById('custom-pages-row');
-                const customInp = document.getElementById('input-custom-pages');
-                if (customRow) customRow.style.display = targetMode === 'other' ? 'flex' : 'none';
-                if (customInp && targetMode === 'other') customInp.value = String(state.maxPages);
+                if (state.pageMode !== 'fixed' && state.pageMode !== 'dynamic') state.pageMode = 'dynamic';
+                syncPageModeUI();
 
                 const guardBadge = document.getElementById('page-guard-badge');
                 const sheet = document.getElementById('paper-sheet');
@@ -1960,7 +1979,7 @@ Chi-Square Test Statistic (χ²)</textarea>
         // --- SETTINGS: auto-saved in this browser, plus save/load as a file ---
         // Settings = how the guide is set up (not its content).
         const SETTINGS_STORAGE_KEY = 'humbleStudyGuide.settings.v1';
-        const SETTINGS_STATE_KEYS = ['font', 'fontSize', 'columns', 'maxPages', 'pageTargetMode', 'keepTogether', 'sectionOrder', 'triageScale'];
+        const SETTINGS_STATE_KEYS = ['font', 'fontSize', 'columns', 'maxPages', 'pageTargetMode', 'pageMode', 'keepTogether', 'sectionOrder', 'triageScale'];
         const SETTINGS_FIELD_IDS = [
             'select-pen1-color', 'select-pen2-color', 'sketch-height', 'sec3-mode', 'matrix-col-count', 'input-decoder-scaffold', ...SPACE_FIELD_IDS,
             ...DEFAULT_SECTION_ORDER.map(id => `instr-${id}`)
@@ -2224,31 +2243,33 @@ Chi-Square Test Statistic (χ²)</textarea>
             recordHistory(false);
         }
 
-        function setMaxPages(modeOrCount) {
-            const customRow = document.getElementById('custom-pages-row');
-            const customInp = document.getElementById('input-custom-pages');
-            if (modeOrCount === 'other') {
-                state.pageTargetMode = 'other';
-                const customVal = Math.min(10, Math.max(1, parseInt(customInp?.value, 10) || 3));
-                state.maxPages = customVal;
-                if (customRow) customRow.style.display = 'flex';
-            } else {
-                const pages = Math.min(10, Math.max(1, parseInt(modeOrCount, 10) || 2));
-                state.maxPages = pages;
-                state.pageTargetMode = pages === 1 ? '1' : pages === 2 ? '2' : 'other';
-                if (customRow) customRow.style.display = state.pageTargetMode === 'other' ? 'flex' : 'none';
-            }
-            document.getElementById('btn-pages-1').classList.toggle('selected', state.pageTargetMode === '1');
-            document.getElementById('btn-pages-2').classList.toggle('selected', state.pageTargetMode === '2');
-            document.getElementById('btn-pages-other').classList.toggle('selected', state.pageTargetMode === 'other');
+        // Page count: Dynamic (as many pages as needed, full size) or Fixed (shrink to fit N pages)
+        function syncPageModeUI() {
+            const fixed = state.pageMode === 'fixed';
+            document.getElementById('btn-pages-dynamic').classList.toggle('selected', !fixed);
+            document.getElementById('btn-pages-fixed').classList.toggle('selected', fixed);
+            const row = document.getElementById('custom-pages-row');
+            if (row) row.style.display = fixed ? 'flex' : 'none';
+            const inp = document.getElementById('input-custom-pages');
+            if (inp && document.activeElement !== inp) inp.value = String(state.maxPages || 2);
+        }
+
+        function setPageMode(mode) {
+            state.pageMode = mode === 'fixed' ? 'fixed' : 'dynamic';
+            if (!state.maxPages) state.maxPages = 2;
+            syncPageModeUI();
             renderPreview();
             recordHistory(true);
         }
 
+        function setMaxPages(count) {   // kept for older callers: locks to a fixed page count
+            state.maxPages = Math.min(10, Math.max(1, parseInt(count, 10) || 2));
+            setPageMode('fixed');
+        }
+
         function setCustomMaxPages(val) {
-            const pages = Math.min(10, Math.max(1, parseInt(val, 10) || 1));
-            state.pageTargetMode = 'other';
-            state.maxPages = pages;
+            state.maxPages = Math.min(10, Math.max(1, parseInt(val, 10) || 1));
+            state.pageMode = 'fixed';
             renderPreview();
             recordHistory(false);
         }
@@ -2327,6 +2348,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                 if (n > 0) document.getElementById('input-diagram-count').value = String(Math.min(15, n));
             }
             syncWordBankLabel();
+            renderExtraItemEditors();
             onFieldEdit();
         }
 
@@ -2414,6 +2436,11 @@ Chi-Square Test Statistic (χ²)</textarea>
             state.scenarioLines = [];
             state.problems = [''];
             state.problemLines = [];
+            (state.extraDualBlocks || []).forEach(blk => { blk.sketchPrompt = ''; blk.rows = ''; blk.cols = ['', '', '', '', '']; });
+            (state.extraDiagrams || []).forEach(d => { d.prompt = ''; d.labels = ''; d.image = null; });
+            (state.extraSequences || []).forEach(q => { q.steps = ''; q.why = ''; });
+            (state.extraMistakes || []).forEach(m => { m.statement = ''; m.prompt = ''; });
+            (state.extraEvidence || []).forEach(e => { e.source = ''; });
             state.clusters = [''];
             document.getElementById('matrix-rows').value = '';
             document.getElementById('input-diagram-labels').value = '';
@@ -2540,6 +2567,11 @@ Chi-Square Test Statistic (χ²)</textarea>
             state.scenarioLines = [];
             state.problems = [''];
             state.problemLines = [];
+            state.extraDualBlocks = [];
+            state.extraDiagrams = [];
+            state.extraSequences = [];
+            state.extraMistakes = [];
+            state.extraEvidence = [];
             state.clusters = [''];
             ['input-sketch-prompt', 'matrix-col0', 'matrix-col1', 'matrix-col2', 'matrix-col3', 'matrix-col4', 'matrix-rows',
              'input-diagram-prompt', 'input-diagram-labels', 'input-sequence-steps', 'input-sequence-why',
@@ -3018,6 +3050,54 @@ Chi-Square Test Statistic (χ²)</textarea>
                 </div>
             `).join('');
 
+            // 3b. Extra Draw It & Compare It activities
+            const dualContainer = document.getElementById('editor-dual-extras');
+            if (dualContainer) {
+                if (!Array.isArray(state.extraDualBlocks)) state.extraDualBlocks = [];
+                const sizeOpts = cur => [['110', 'Compact Box'], ['150', 'Medium Box'], ['200', 'Tall Box']]
+                    .map(([v, l]) => `<option value="${v}" ${String(cur) === v ? 'selected' : ''}>${l}</option>`).join('');
+                dualContainer.innerHTML = state.extraDualBlocks.map((blk, idx) => {
+                    const count = Math.min(4, Math.max(1, parseInt(blk.colCount, 10) || 2));
+                    const cols = blk.cols || [];
+                    return `
+                    <div style="background: #f8fafc; padding: 8px; border-radius: 6px; border: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 6px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+                            <span class="lbl" style="margin: 0;">Activity ${idx + 2}</span>
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                <select onchange="updateDualBlock(${idx}, 'mode', this.value, true)" class="ctrl-input" style="width: auto; padding: 3px 6px; font-size: 8.5pt;">
+                                    <option value="both" ${blk.mode === 'both' ? 'selected' : ''}>Drawing &amp; Comparison Table</option>
+                                    <option value="drawing" ${blk.mode === 'drawing' ? 'selected' : ''}>Drawing only</option>
+                                    <option value="comparison" ${blk.mode === 'comparison' ? 'selected' : ''}>Comparison Table only</option>
+                                </select>
+                                <button type="button" onclick="removeDualBlock(${idx})" class="btn-icon-sq" style="color: #b00020; border-color: #f0c0c8;" title="Delete this activity"><i class="ti ti-trash"></i></button>
+                            </div>
+                        </div>
+                        ${blk.mode !== 'comparison' ? `
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+                                <label style="margin: 0; font-size: 8.5pt;">Drawing instructions</label>
+                                <select onchange="updateDualBlock(${idx}, 'sketchHeight', this.value)" class="ctrl-input" style="width: auto; padding: 2px 6px; font-size: 8.5pt;">${sizeOpts(blk.sketchHeight || '150')}</select>
+                            </div>
+                            <textarea rows="2" oninput="updateDualBlock(${idx}, 'sketchPrompt', this.value)" placeholder="e.g., Sketch and label the process below:" class="ctrl-input">${escapeHtml(blk.sketchPrompt || '')}</textarea>
+                        ` : ''}
+                        ${blk.mode !== 'drawing' ? `
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+                                <label style="margin: 0; font-size: 8.5pt;">Table columns (plus Feature)</label>
+                                <select onchange="updateDualBlock(${idx}, 'colCount', this.value, true)" class="ctrl-input" style="width: auto; padding: 2px 6px; font-size: 8.5pt;">
+                                    ${[1, 2, 3, 4].map(n => `<option value="${n}" ${count === n ? 'selected' : ''}>${n} Column${n > 1 ? 's' : ''}</option>`).join('')}
+                                </select>
+                            </div>
+                            <div style="display: grid; grid-template-columns: repeat(${Math.min(3, count + 1)}, minmax(0, 1fr)); gap: 6px;">
+                                ${Array.from({ length: count + 1 }, (_, c) => `<input type="text" value="${escapeHtml(cols[c] || '')}" oninput="updateDualBlockCol(${idx}, ${c}, this.value)" placeholder="${c === 0 ? 'Feature' : 'Concept ' + String.fromCharCode(64 + c)}" class="ctrl-input" style="padding: 4px 6px; font-size: 8.5pt; ${c === 0 ? 'font-weight: 700;' : ''}">`).join('')}
+                            </div>
+                            <textarea rows="2" oninput="updateDualBlock(${idx}, 'rows', this.value)" placeholder="One comparison row per line" class="ctrl-input">${escapeHtml(blk.rows || '')}</textarea>
+                        ` : ''}
+                    </div>`;
+                }).join('');
+            }
+
+            // 3c. Extra diagrams / sequences / mistakes / evidence
+            renderExtraItemEditors();
+
             // 6. Practice problems
             const probContainer = document.getElementById('editor-problems');
             if (probContainer) {
@@ -3072,6 +3152,129 @@ Chi-Square Test Statistic (χ²)</textarea>
 
         function updateItem(listName, index, value) {
             state[listName][index] = value;
+            renderPreview();
+            recordHistory(false);
+        }
+
+        // --- Extra items for Label the Diagram, Put It in Order, Find the Mistake, Read the Evidence ---
+        const EXTRA_ITEM_TYPES = {
+            extraDiagrams: { name: 'Diagram', fields: [
+                { key: 'prompt', type: 'input', label: 'Diagram instructions', ph: 'e.g., Label each numbered part:' },
+                { key: 'image', type: 'image', label: 'Diagram image (optional)' },
+                { key: 'labels', type: 'textarea', label: 'Parts / Labels (comma-separated, shuffled into a bank)', ph: 'Part 1, Part 2, Part 3...', show: () => document.getElementById('toggle-wordbank').checked },
+                { key: 'count', type: 'number', label: 'Number of numbered callout lines', show: () => !document.getElementById('toggle-wordbank').checked }
+            ], blank: () => ({ prompt: '', labels: '', count: 4, image: null }) },
+            extraSequences: { name: 'Sequence', fields: [
+                { key: 'steps', type: 'textarea', label: 'Steps / events in CORRECT order (one per line)', ph: 'One step per line, in the correct order' },
+                { key: 'why', type: 'input', label: 'Explanation prompt', ph: 'e.g., Explain why step 2 comes before step 3:' }
+            ], blank: () => ({ steps: '', why: '' }) },
+            extraMistakes: { name: 'Mistake', fields: [
+                { key: 'statement', type: 'textarea', label: 'Flawed claim or broken work', ph: 'A flawed claim or worked example for students to fix' },
+                { key: 'prompt', type: 'input', label: 'Student directions', ph: 'e.g., Explain what is wrong and fix it:' }
+            ], blank: () => ({ statement: '', prompt: '' }) },
+            extraEvidence: { name: 'Evidence', fields: [
+                { key: 'source', type: 'textarea', label: 'Source text / data (leave blank to attach a graph)', ph: 'Paste a quote, data summary, or leave blank to attach a graph' }
+            ], blank: () => ({ source: '' }) }
+        };
+
+        function renderExtraItemEditors() {
+            Object.keys(EXTRA_ITEM_TYPES).forEach(key => {
+                const box = document.getElementById(`editor-extra-${key}`);
+                if (!box) return;
+                const type = EXTRA_ITEM_TYPES[key];
+                if (!Array.isArray(state[key])) state[key] = [];
+                box.innerHTML = state[key].map((item, idx) => `
+                    <div style="background: #f8fafc; padding: 8px; border-radius: 6px; border: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 6px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+                            <span class="lbl" style="margin: 0;">${type.name} ${idx + 2}</span>
+                            <button type="button" onclick="removeExtraItem('${key}', ${idx})" class="btn-icon-sq" style="color: #b00020; border-color: #f0c0c8;" title="Delete this ${type.name.toLowerCase()}"><i class="ti ti-trash"></i></button>
+                        </div>
+                        ${type.fields.filter(f => !f.show || f.show()).map(f => {
+                            const val = item[f.key];
+                            if (f.type === 'textarea') return `<label style="margin: 0; font-size: 8.5pt;">${f.label}</label><textarea rows="2" oninput="updateExtraItem('${key}', ${idx}, '${f.key}', this.value)" placeholder="${f.ph}" class="ctrl-input">${escapeHtml(val || '')}</textarea>`;
+                            if (f.type === 'input') return `<label style="margin: 0; font-size: 8.5pt;">${f.label}</label><input type="text" value="${escapeHtml(val || '')}" oninput="updateExtraItem('${key}', ${idx}, '${f.key}', this.value)" placeholder="${f.ph}" class="ctrl-input">`;
+                            if (f.type === 'number') return `<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;"><label style="margin: 0; font-size: 8.5pt;">${f.label}</label><input type="number" min="1" max="15" value="${escapeHtml(String(val || 4))}" oninput="updateExtraItem('${key}', ${idx}, '${f.key}', this.value)" class="ctrl-input" style="width: 70px; padding: 4px 6px;"></div>`;
+                            if (f.type === 'image') return `<div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+                                <span style="font-size: 8.5pt;"><i class="ti ti-photo"></i> ${val ? 'Image loaded' : f.label}</span>
+                                <div style="display: flex; gap: 6px;">
+                                    <label class="btn btn-secondary btn-sm" style="cursor: pointer;"><i class="ti ti-upload"></i> Upload<input type="file" accept="image/*" onchange="uploadExtraImage('${key}', ${idx}, event)" style="display:none;"></label>
+                                    ${val ? `<button type="button" onclick="updateExtraItem('${key}', ${idx}, 'image', null, true)" class="btn btn-danger-lite btn-sm">Remove</button>` : ''}
+                                </div></div>`;
+                            return '';
+                        }).join('')}
+                    </div>`).join('');
+            });
+        }
+
+        function addExtraItem(key) {
+            if (!Array.isArray(state[key])) state[key] = [];
+            state[key].push(EXTRA_ITEM_TYPES[key].blank());
+            renderSidebarEditors();
+            renderPreview();
+            recordHistory(true);
+            const boxes = document.querySelectorAll(`#editor-extra-${key} > div`);
+            const field = boxes.length && boxes[boxes.length - 1].querySelector('textarea, input[type="text"]');
+            if (field) field.focus();
+        }
+
+        function removeExtraItem(key, index) {
+            state[key].splice(index, 1);
+            renderSidebarEditors();
+            renderPreview();
+            recordHistory(true);
+        }
+
+        function updateExtraItem(key, index, field, value, rerenderEditor) {
+            const item = state[key] && state[key][index];
+            if (!item) return;
+            item[field] = value;
+            if (rerenderEditor) renderSidebarEditors();
+            renderPreview();
+            recordHistory(!!rerenderEditor);
+        }
+
+        function uploadExtraImage(key, index, event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => updateExtraItem(key, index, 'image', e.target.result, true);
+            reader.readAsDataURL(file);
+        }
+
+        // --- Extra Draw It & Compare It activities ---
+        function addDualBlock(mode) {
+            if (!Array.isArray(state.extraDualBlocks)) state.extraDualBlocks = [];
+            state.extraDualBlocks.push({ mode, sketchPrompt: '', sketchHeight: '150', cols: ['Feature', '', ''], colCount: 2, rows: '' });
+            renderSidebarEditors();
+            renderPreview();
+            recordHistory(true);
+            const boxes = document.querySelectorAll('#editor-dual-extras > div');
+            const last = boxes[boxes.length - 1];
+            const field = last && last.querySelector('textarea, input[type="text"]');
+            if (field) { field.focus(); field.select(); }   // typing replaces the starter text
+        }
+
+        function removeDualBlock(index) {
+            state.extraDualBlocks.splice(index, 1);
+            renderSidebarEditors();
+            renderPreview();
+            recordHistory(true);
+        }
+
+        function updateDualBlock(index, field, value, rerenderEditor) {
+            const blk = state.extraDualBlocks[index];
+            if (!blk) return;
+            blk[field] = value;
+            if (rerenderEditor) renderSidebarEditors();
+            renderPreview();
+            recordHistory(!!rerenderEditor);
+        }
+
+        function updateDualBlockCol(index, col, value) {
+            const blk = state.extraDualBlocks[index];
+            if (!blk) return;
+            if (!Array.isArray(blk.cols)) blk.cols = [];
+            blk.cols[col] = value;
             renderPreview();
             recordHistory(false);
         }
@@ -3215,16 +3418,61 @@ Chi-Square Test Statistic (χ²)</textarea>
                         </section>
                     `);
                 } else if (secId === 'sec3') {
-                    const sketchPrompt = document.getElementById('input-sketch-prompt').value;
-                    const sketchHeight = document.getElementById('sketch-height').value;
-                    const sec3Mode = getSec3Mode();
-                    const includeMatrix = sec3Mode !== 'drawing';
-                    const includeSketch = sec3Mode !== 'comparison';
-                    const col0 = document.getElementById('matrix-col0').value;
-                    const respCount = getMatrixColCount();
-                    const respCols = [1, 2, 3, 4].slice(0, respCount).map(i => document.getElementById(`matrix-col${i}`).value);
-                    const respWidth = (75 / respCount).toFixed(2);
-                    const rows = document.getElementById('matrix-rows').value.split('\n').filter(r => r.trim() !== '');
+                    // Activity 1 comes from the main fields; more activities live in state.extraDualBlocks
+                    const firstCount = getMatrixColCount();
+                    const activities = [{
+                        mode: getSec3Mode(),
+                        sketchPrompt: document.getElementById('input-sketch-prompt').value,
+                        sketchHeight: document.getElementById('sketch-height').value,
+                        col0: document.getElementById('matrix-col0').value,
+                        cols: [1, 2, 3, 4].slice(0, firstCount).map(i => document.getElementById(`matrix-col${i}`).value),
+                        rows: document.getElementById('matrix-rows').value
+                    }, ...(Array.isArray(state.extraDualBlocks) ? state.extraDualBlocks : []).map(blk => ({
+                        mode: blk.mode,
+                        sketchPrompt: blk.sketchPrompt || '',
+                        sketchHeight: blk.sketchHeight || '150',
+                        col0: (blk.cols || [])[0] || '',
+                        cols: (blk.cols || []).slice(1, 1 + Math.min(4, Math.max(1, parseInt(blk.colCount, 10) || 2))),
+                        rows: blk.rows || ''
+                    }))];
+                    const activityHtml = (act, idx) => {
+                        const includeSketch = act.mode !== 'comparison';
+                        const includeMatrix = act.mode !== 'drawing';
+                        const cols = act.cols.length ? act.cols : [''];
+                        const respWidth = (75 / cols.length).toFixed(2);
+                        const rows = act.rows.split('\n').filter(r => r.trim() !== '');
+                        return `
+                            <div class="space-y-2.5 ${idx > 0 ? 'pt-2.5 border-t border-dashed border-slate-300' : ''}">
+                                ${includeSketch ? `
+                                <div>
+                                    ${act.sketchPrompt.trim() ? `<p class="text-xs font-semibold text-slate-800 mb-1.5">${escapeHtml(act.sketchPrompt)}</p>` : ''}
+                                    <div style="height: ${act.sketchHeight}px" class="w-full border-2 border-dashed border-slate-300 rounded-lg bg-slate-50/30 p-2 flex items-end justify-end">
+                                        <span class="text-[10px] text-slate-400 font-medium">Label all parts, arrows &amp; relationships</span>
+                                    </div>
+                                </div>
+                                ` : ''}
+                                ${includeMatrix ? `
+                                    <div class="pt-1">
+                                        <table class="w-full border-collapse text-xs">
+                                            <thead>
+                                                <tr class="bg-slate-100 text-slate-800 font-bold">
+                                                    <th class="border border-slate-300 px-2 py-1 text-left w-1/4">${escapeHtml(act.col0)}</th>
+                                                    ${cols.map(c => `<th class="border border-slate-300 px-2 py-1 text-left" style="width: ${respWidth}%">${escapeHtml(c)}</th>`).join('')}
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                ${rows.map(r => `
+                                                    <tr>
+                                                        <td class="border border-slate-300 px-2 py-2 font-semibold text-slate-700 bg-slate-50/50">${escapeHtml(r)}</td>
+                                                        ${cols.map(() => `<td class="border border-slate-300 px-2 py-3"></td>`).join('')}
+                                                    </tr>
+                                                `).join('')}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                ` : ''}
+                            </div>`;
+                    };
 
                     orderedRenderedBlocks.push(`
                         <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2.5">
@@ -3232,60 +3480,37 @@ Chi-Square Test Statistic (χ²)</textarea>
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
                                 ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
-                            ${includeSketch ? `
-                            <div>
-                                ${sketchPrompt.trim() ? `<p class="text-xs font-semibold text-slate-800 mb-1.5">${escapeHtml(sketchPrompt)}</p>` : ''}
-                                <div style="height: ${sketchHeight}px" class="w-full border-2 border-dashed border-slate-300 rounded-lg bg-slate-50/30 p-2 flex items-end justify-end">
-                                    <span class="text-[10px] text-slate-400 font-medium">Label all parts, arrows &amp; relationships</span>
-                                </div>
-                            </div>
-                            ` : ''}
-                            ${includeMatrix ? `
-                                <div class="pt-1">
-                                    <table class="w-full border-collapse text-xs">
-                                        <thead>
-                                            <tr class="bg-slate-100 text-slate-800 font-bold">
-                                                <th class="border border-slate-300 px-2 py-1 text-left w-1/4">${escapeHtml(col0)}</th>
-                                                ${respCols.map(c => `<th class="border border-slate-300 px-2 py-1 text-left" style="width: ${respWidth}%">${escapeHtml(c)}</th>`).join('')}
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            ${rows.map(r => `
-                                                <tr>
-                                                    <td class="border border-slate-300 px-2 py-2 font-semibold text-slate-700 bg-slate-50/50">${escapeHtml(r)}</td>
-                                                    ${respCols.map(() => `<td class="border border-slate-300 px-2 py-3"></td>`).join('')}
-                                                </tr>
-                                            `).join('')}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            ` : ''}
+                            ${activities.map(activityHtml).join('')}
                         </section>
                     `);
                 } else if (secId === 'sec6') {
-                    const diagramPrompt = document.getElementById('input-diagram-prompt').value;
                     const showWordBank = document.getElementById('toggle-wordbank').checked;
-                    const diagramLabels = document.getElementById('input-diagram-labels').value.split(',').map(s => s.trim()).filter(Boolean);
-                    const shuffledBank = deterministicShuffle(diagramLabels);
-                    const calloutCount = getDiagramCalloutCount();
-
-                    orderedRenderedBlocks.push(`
-                        <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2.5">
-                            <div class="border-b border-slate-200 pb-1.5">
-                                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
-                                ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
-                            </div>
-                            ${diagramPrompt.trim() ? `<p class="text-xs font-semibold text-slate-800">${escapeHtml(diagramPrompt)}</p>` : ''}
+                    const splitLabels = txt => (txt || '').split(',').map(t => t.trim()).filter(Boolean);
+                    const diagrams = [{
+                        prompt: document.getElementById('input-diagram-prompt').value,
+                        labels: splitLabels(document.getElementById('input-diagram-labels').value),
+                        count: getDiagramCalloutCount(),
+                        image: state.diagramImageDataUrl
+                    }, ...(state.extraDiagrams || []).map(d => {
+                        const labels = splitLabels(d.labels);
+                        return { prompt: d.prompt || '', labels, image: d.image || null,
+                            count: showWordBank ? labels.length : Math.min(15, Math.max(1, parseInt(d.count, 10) || labels.length || 4)) };
+                    })];
+                    const diagramHtml = (dg, idx) => {
+                        const bank = deterministicShuffle(dg.labels);
+                        return `
+                        <div class="space-y-2.5 ${idx > 0 ? 'pt-2.5 border-t border-dashed border-slate-300' : ''}">
+                            ${dg.prompt.trim() ? `<p class="text-xs font-semibold text-slate-800">${escapeHtml(dg.prompt)}</p>` : ''}
                             <div class="grid grid-cols-12 gap-3 items-stretch">
                                 <div class="col-span-5 border-2 border-dashed border-slate-300 rounded-lg bg-slate-50/40 min-h-[145px] p-2 flex flex-col items-center justify-center text-center overflow-hidden">
-                                    ${state.diagramImageDataUrl
-                                        ? `<img src="${state.diagramImageDataUrl}" alt="Uploaded Diagram" class="max-h-[180px] w-auto object-contain rounded">`
+                                    ${dg.image
+                                        ? `<img src="${dg.image}" alt="Uploaded Diagram" class="max-h-[180px] w-auto object-contain rounded">`
                                         : `<span class="text-[11px] font-semibold text-slate-400">Paste / Sketch Diagram Here</span>
-                                           <span class="text-[10px] text-slate-400 mt-1">(Number parts 1–${Math.max(1, calloutCount)})</span>`
+                                           <span class="text-[10px] text-slate-400 mt-1">(Number parts 1–${Math.max(1, dg.count)})</span>`
                                     }
                                 </div>
                                 <div class="col-span-7 space-y-1.5">
-                                    ${Array.from({ length: calloutCount }).map((_, i) => `
+                                    ${Array.from({ length: dg.count }).map((_, i) => `
                                         <div class="flex items-center gap-2 text-xs">
                                             <span class="w-5 h-5 rounded-full bg-slate-800 text-white font-bold text-[10px] flex items-center justify-center shrink-0">${i + 1}</span>
                                             <div class="wl flex-1 border-b border-slate-400 h-5"></div>
@@ -3293,20 +3518,16 @@ Chi-Square Test Statistic (χ²)</textarea>
                                     `).join('')}
                                 </div>
                             </div>
-                            ${showWordBank && shuffledBank.length > 0 ? `
+                            ${showWordBank && bank.length > 0 ? `
                                 <div class="bg-slate-50 border border-slate-200 rounded-lg p-2">
                                     <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block mb-1">Shuffled Label Bank:</span>
                                     <div class="flex flex-wrap gap-1.5">
-                                        ${shuffledBank.map(lbl => `<span class="px-2 py-0.5 bg-white border border-slate-300 rounded text-[11px] font-medium text-slate-700">${escapeHtml(lbl)}</span>`).join('')}
+                                        ${bank.map(lbl => `<span class="px-2 py-0.5 bg-white border border-slate-300 rounded text-[11px] font-medium text-slate-700">${escapeHtml(lbl)}</span>`).join('')}
                                     </div>
                                 </div>
                             ` : ''}
-                        </section>
-                    `);
-                } else if (secId === 'sec7') {
-                    const seqSteps = document.getElementById('input-sequence-steps').value.split('\n').map(s => s.trim()).filter(Boolean);
-                    const seqWhy = document.getElementById('input-sequence-why').value;
-                    const scrambledSeq = deterministicShuffle(seqSteps.map((txt, idx) => ({ letter: String.fromCharCode(65 + idx), txt })));
+                        </div>`;
+                    };
 
                     orderedRenderedBlocks.push(`
                         <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2.5">
@@ -3314,43 +3535,63 @@ Chi-Square Test Statistic (χ²)</textarea>
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
                                 ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
+                            ${diagrams.map(diagramHtml).join('')}
+                        </section>
+                    `);
+                } else if (secId === 'sec7') {
+                    const sequences = [{
+                        steps: document.getElementById('input-sequence-steps').value,
+                        why: document.getElementById('input-sequence-why').value
+                    }, ...(state.extraSequences || []).map(q => ({ steps: q.steps || '', why: q.why || '' }))];
+                    const sequenceHtml = (sq, idx) => {
+                        const seqSteps = sq.steps.split('\n').map(t => t.trim()).filter(Boolean);
+                        const scrambledSeq = deterministicShuffle(seqSteps.map((txt, i) => ({ letter: String.fromCharCode(65 + i), txt })));
+                        return `
+                        <div class="space-y-2.5 ${idx > 0 ? 'pt-2.5 border-t border-dashed border-slate-300' : ''}">
                             <div class="bg-slate-50 border border-slate-200 rounded-lg p-2 space-y-1">
                                 <div class="grid grid-cols-1 gap-1 text-[11px] text-slate-700">
                                     ${scrambledSeq.map(item => `<div><strong class="font-mono text-slate-900">[${item.letter}]</strong> ${escapeHtml(item.txt)}</div>`).join('')}
                                 </div>
                             </div>
                             <div class="flex flex-wrap items-center justify-center gap-1.5 py-1">
-                                ${seqSteps.map((_, idx) => `
+                                ${seqSteps.map((_, i) => `
                                     <div class="flex items-center gap-1.5">
                                         <div class="w-12 h-9 border-2 border-slate-400 rounded-lg flex flex-col items-center justify-between p-0.5 bg-white">
-                                            <span class="text-[9px] font-bold text-slate-400">Step ${idx + 1}</span>
+                                            <span class="text-[9px] font-bold text-slate-400">Step ${i + 1}</span>
                                         </div>
-                                        ${idx < seqSteps.length - 1 ? `<span class="text-slate-400 font-bold text-sm">➔</span>` : ''}
+                                        ${i < seqSteps.length - 1 ? `<span class="text-slate-400 font-bold text-sm">➔</span>` : ''}
                                     </div>
                                 `).join('')}
                             </div>
-                            ${seqWhy.trim() ? `
+                            ${sq.why.trim() ? `
                                 <div class="space-y-1.5 pt-1">
-                                    <p class="text-[11px] font-semibold text-slate-800">${escapeHtml(seqWhy)}</p>
+                                    <p class="text-[11px] font-semibold text-slate-800">${escapeHtml(sq.why)}</p>
                                     ${writeLines('border-b border-slate-300 h-6')}
                                 </div>
                             ` : ''}
-                        </section>
-                    `);
-                } else if (secId === 'sec8') {
-                    const errorStatement = document.getElementById('input-error-statement').value;
-                    const errorPrompt = document.getElementById('input-error-prompt').value;
+                        </div>`;
+                    };
 
                     orderedRenderedBlocks.push(`
-                        <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2">
+                        <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2.5">
                             <div class="border-b border-slate-200 pb-1.5">
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
                                 ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
+                            ${sequences.map(sequenceHtml).join('')}
+                        </section>
+                    `);
+                } else if (secId === 'sec8') {
+                    const mistakes = [{
+                        statement: document.getElementById('input-error-statement').value,
+                        prompt: document.getElementById('input-error-prompt').value
+                    }, ...(state.extraMistakes || []).map(m => ({ statement: m.statement || '', prompt: m.prompt || '' }))];
+                    const mistakeHtml = (mk, idx) => `
+                        <div class="space-y-2 ${idx > 0 ? 'pt-2.5 border-t border-dashed border-slate-300' : ''}">
                             <div class="bg-amber-50/70 border-l-4 border-amber-500 p-2 rounded-r-lg text-xs text-slate-800 italic min-h-[28px]">
-                                ${escapeHtml(errorStatement)}
+                                ${escapeHtml(mk.statement)}
                             </div>
-                            ${errorPrompt.trim() ? `<p class="text-xs font-semibold text-slate-800">${escapeHtml(errorPrompt)}</p>` : ''}
+                            ${mk.prompt.trim() ? `<p class="text-xs font-semibold text-slate-800">${escapeHtml(mk.prompt)}</p>` : ''}
                             <div class="grid grid-cols-2 gap-2.5">
                                 <div class="border border-slate-300 rounded-lg p-2.5 min-h-[82px] bg-slate-50/30">
                                     <span class="text-[10px] font-bold uppercase text-rose-700 block mb-1">A. Why It Is Flawed:</span>
@@ -3361,11 +3602,19 @@ Chi-Square Test Statistic (χ²)</textarea>
                                     ${writeLines('border-b border-slate-300 h-6')}
                                 </div>
                             </div>
+                        </div>`;
+
+                    orderedRenderedBlocks.push(`
+                        <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2">
+                            <div class="border-b border-slate-200 pb-1.5">
+                                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
+                                ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
+                            </div>
+                            ${mistakes.map(mistakeHtml).join('')}
                         </section>
                     `);
                 } else if (secId === 'sec9') {
                     const decoderScaffold = document.getElementById('input-decoder-scaffold').value;
-                    const decoderSource = document.getElementById('input-decoder-source').value;
                     let decoderBoxesHtml = '';
                     if (decoderScaffold === 'i2') {
                         decoderBoxesHtml = `
@@ -3398,6 +3647,15 @@ Chi-Square Test Statistic (χ²)</textarea>
                             </div>
                         `;
                     }
+                    const sources = [document.getElementById('input-decoder-source').value, ...(state.extraEvidence || []).map(e => e.source || '')];
+                    const evidenceHtml = (src, idx) => `
+                        <div class="space-y-2 ${idx > 0 ? 'pt-2.5 border-t border-dashed border-slate-300' : ''}">
+                            ${src.trim()
+                                ? `<div class="bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs text-slate-800">${escapeHtml(src)}</div>`
+                                : `<div class="h-24 border-2 border-dashed border-slate-300 rounded-lg flex items-center justify-center text-[11px] text-slate-400">Attach or Sketch Graph / Data Table Here</div>`
+                            }
+                            ${decoderBoxesHtml}
+                        </div>`;
 
                     orderedRenderedBlocks.push(`
                         <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2">
@@ -3405,11 +3663,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
                                 ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
-                            ${decoderSource.trim()
-                                ? `<div class="bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs text-slate-800">${escapeHtml(decoderSource)}</div>`
-                                : `<div class="h-24 border-2 border-dashed border-slate-300 rounded-lg flex items-center justify-center text-[11px] text-slate-400">Attach or Sketch Graph / Data Table Here</div>`
-                            }
-                            ${decoderBoxesHtml}
+                            ${sources.map(evidenceHtml).join('')}
                         </section>
                     `);
                 } else if (secId === 'sec10') {
@@ -3720,7 +3974,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             const sections = [...document.querySelectorAll('#paper-content .study-section')];
             sections.forEach(sec => { sec.style.marginTop = ''; });
 
-            if (!state.keepTogether || state.maxPages < 2) return;
+            if (!state.keepTogether || (state.pageMode === 'fixed' && state.maxPages < 2)) return;
 
             // Work in the content's own units so auto-fit zoom is accounted for
             const z = parseFloat(paperContent.style.zoom) || 1;
@@ -3757,7 +4011,8 @@ Chi-Square Test Statistic (χ²)</textarea>
             paperSheet.style.height = 'auto';
 
             const pageHeight = 1056;
-            const targetPages = Math.max(1, state.maxPages || 1);
+            const isFixed = state.pageMode === 'fixed';
+            const targetPages = isFixed ? Math.max(1, state.maxPages || 1) : Infinity;
             const maxAllowedHeight = pageHeight * targetPages;
             const isTwoColFlow = !!document.getElementById('two-col-flow');
 
@@ -3799,11 +4054,11 @@ Chi-Square Test Statistic (χ²)</textarea>
             }
 
             // Warn if content still exceeds the user's selected max page count
-            const isOverLimit = actualPages > targetPages;
+            const isOverLimit = isFixed && actualPages > targetPages;
             if (warningBanner && warningText) {
                 if (isOverLimit) {
                     const targetLabel = `${targetPages} page${targetPages > 1 ? 's' : ''}`;
-                    warningText.innerHTML = `<strong>Too much content for ${targetLabel}:</strong> Your study guide currently spans <strong>${actualPages} pages</strong> even at minimum auto-fit scale (55%). Try removing an active section, switching to <strong>2 Cols</strong>, or increasing your Page Target.`;
+                    warningText.innerHTML = `<strong>Too much content for ${targetLabel}:</strong> Your study guide currently spans <strong>${actualPages} pages</strong> even at minimum auto-fit scale (55%). Try removing a section, switching to <strong>2 Cols</strong>, raising the <strong>Fixed</strong> page count, or choosing <strong>Dynamic</strong>.`;
                     warningBanner.style.display = 'flex';
                 } else {
                     warningBanner.style.display = 'none';
@@ -3819,14 +4074,13 @@ Chi-Square Test Statistic (χ²)</textarea>
 
             const pageBadge = document.getElementById('page-count-badge');
             if (isOverLimit) {
-                pageBadge.textContent = `${actualPages} Pages (Exceeds ${targetPages}-Page Target!)`;
+                pageBadge.textContent = `${actualPages} Pages (Exceeds Fixed ${targetPages}!)`;
                 pageBadge.style.background = '#fef2f2';
                 pageBadge.style.borderColor = '#fca5a5';
                 pageBadge.style.color = '#b91c1c';
             } else {
-                pageBadge.textContent = actualPages === 1
-                    ? 'Fits on 1 Page'
-                    : `${actualPages} Pages (Within ${targetPages}-Page Target)`;
+                const pagesText = `${actualPages} Page${actualPages === 1 ? '' : 's'}`;
+                pageBadge.textContent = isFixed ? `${pagesText} (Fixed at ${targetPages})` : `${pagesText} (Dynamic)`;
                 pageBadge.style.background = '#ffffff';
                 pageBadge.style.borderColor = '#cbd5e1';
                 pageBadge.style.color = '#475569';
@@ -3869,7 +4123,7 @@ Chi-Square Test Statistic (χ²)</textarea>
         const SECTION_INFO = {
             sec1:  { name: 'Rate What You Know', desc: '<em>Topic Triage &amp; Confidence Self-Check.</em> Write 3–5 specific performance statements starting with <em>"I can..."</em> Students rate their confidence <em>before</em> opening notes, directing study time to real weak spots.' },
             sec2:  { name: 'Explain It From Memory', desc: '<em>Core Concept &amp; Process Prompts (closed-note).</em> Ask "How" and "Why" questions rather than definitions. For <strong>Regular</strong> courses, include a sentence starter; for <strong>Advanced/AP</strong>, leave open-ended.' },
-            sec3:  { name: 'Draw It &amp; Compare It', desc: '<em>Dual-Coding Sketchpad &amp; Comparison Matrix.</em> Students sketch a process, graph, or timeline from memory and/or complete a comparison table (1–4 response columns). Choose drawing, comparison, or both.' },
+            sec3:  { name: 'Draw It &amp; Compare It', desc: '<em>Dual-Coding Sketchpad &amp; Comparison Matrix.</em> Students sketch a process, graph, or timeline from memory and/or complete a comparison table (1–4 response columns). Choose drawing, comparison, or both, and add more activities as needed.' },
             sec6:  { name: 'Label the Diagram', desc: '<em>Diagram Labeling &amp; Callout Bank.</em> List 4–8 parts/structures and optionally upload a diagram image. Generates numbered callout rows and an optional shuffled label bank.' },
             sec7:  { name: 'Put It in Order', desc: '<em>Sequence / Timeline Strip.</em> Enter steps or events in their <strong>correct order</strong>. The app scrambles them into a bank and prompts students to order and justify them.' },
             sec8:  { name: 'Find the Mistake', desc: '<em>Spot the Error: Misconception Clinic.</em> Provide a realistic, flawed student response or broken equation. Students diagnose the mistake, explain why it is wrong, and write a corrected version.' },
@@ -6097,6 +6351,11 @@ Chi-Square Test Statistic (χ²)</textarea>
                 fillInBlank: p.fillInBlank !== undefined ? p.fillInBlank : /_{2,}/.test(p.starter || '')
             }));
             state.scenarios = [...pack.scenarios];
+            state.extraDualBlocks = [];
+            state.extraDiagrams = [];
+            state.extraSequences = [];
+            state.extraMistakes = [];
+            state.extraEvidence = [];
             const probSets = (PRACTICE_PROBLEMS[subj] && PRACTICE_PROBLEMS[subj][state.level]) || [];
             state.problems = [...(probSets[topicIdx] || probSets[0] || [''])];
             state.problemLines = [];
