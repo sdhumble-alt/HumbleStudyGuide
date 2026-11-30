@@ -486,7 +486,28 @@
         .ref-example th, .ref-example td { overflow-wrap: anywhere; }
         .ref-jump { text-align: left; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 9px; font-size: 9pt; font-weight: 600; color: #1e2a3a; cursor: pointer; }
         .ref-jump:hover { border-color: var(--btn-primary-bg); background: #eef3fb; }
-        @media print { #reference-view { display: none !important; } }
+        .ref-actions { float: right; display: flex; gap: 6px; margin: 0 0 6px 10px; }
+        /* PDF export: fixed 7.5in content width (8.5in page with 0.5in margins) */
+        /* flex column so card margins don't collapse (keeps the page-break pushes exact) */
+        #reference-view.ref-exporting { display: flex !important; flex-direction: column; max-width: none !important; width: 720px !important; padding: 0 !important; margin: 0 !important; background: #ffffff; }
+        #reference-view.ref-exporting .ref-actions { display: none !important; }
+        #reference-view.ref-exporting .ref-card, #reference-view.ref-exporting .ref-intro { margin-bottom: 12px; }
+        @media print {
+            #reference-view { display: none !important; }
+            /* While the Reference tab is open, Print prints the reference (not the guide) */
+            body.reference-mode #paper-wrapper { display: none !important; }
+            body.reference-mode #reference-view { display: block !important; max-width: none !important; padding: 0 !important; margin: 0 !important; }
+            body.reference-mode .ref-actions { display: none !important; }
+            body.reference-mode .ref-card, body.reference-mode .ref-intro {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+                box-shadow: none !important;
+            }
+            body.reference-mode #reference-view, body.reference-mode #reference-view * {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
 
         /* ── NEW GUIDE WIZARD ── */
         .wiz-overlay {
@@ -576,6 +597,12 @@
         }
         .wiz-save input { width: 16px; height: 16px; flex-shrink: 0; }
         .wiz-note { font-size: 8.5pt; color: #b45309; margin-top: 8px; }
+        .btn.btn-light-blue {
+            background: #dbeafe;
+            border: 1px solid #93c5fd;
+            color: #1e40af;
+        }
+        .btn.btn-light-blue:hover { background: #bfdbfe; border-color: #60a5fa; }
         .wiz-ebp {
             background: #f8fafc;
             border: 1px solid #e2e8f0;
@@ -826,7 +853,7 @@
 
         /* ── PRINTABLE WORKSHEET STYLES ── */
         #paper-sheet, #paper-sheet h1, #paper-sheet h2, #paper-sheet h3 {
-            font-family: var(--sheet-font, 'Inter', sans-serif);
+            font-family: var(--sheet-font, Arial, Helvetica, sans-serif);
         }
         /* Click a part on the sheet to jump to its editor (screen only) */
         @media screen {
@@ -1015,7 +1042,7 @@
             <button class="hdr-btn" id="btn-redo" onclick="redo()" disabled title="Redo (Ctrl+Y)">
                 <i class="ti ti-arrow-forward-up"></i>
             </button>
-            <div class="toolbar-ver">V 1.1.1 &mdash; 2026-11-30</div>
+            <div class="toolbar-ver">V 1.2.0 &mdash; 2026-11-30</div>
         </div>
     </header>
 
@@ -1044,16 +1071,16 @@
 
                 <!-- TAB 1: SETUP (presets, layout & settings) -->
                 <div id="sidebar-panel-setup">
-                    <!-- 1. PRESETS & PAGE LAYOUT -->
+                    <!-- 0. SUBJECT & RIGOR -->
                     <div class="opt-group">
                         <div class="opt-group-header">
                             <div class="opt-group-header-left">
-                                <i class="ti ti-layout-grid"></i>
-                                <span class="opt-group-title">Presets &amp; Page Layout</span>
+                                <i class="ti ti-school"></i>
+                                <span class="opt-group-title">Subject &amp; Rigor</span>
                             </div>
                         </div>
                         <div class="opt-group-body">
-                            <div class="grid-2" style="margin-bottom: 10px;">
+                            <div class="grid-2" style="margin-bottom: 0;">
                                 <div class="field-row" style="margin-bottom: 0;">
                                     <label for="preset-subject">Subject Area</label>
                                     <select id="preset-subject" onchange="loadSubjectLevelPreset()" class="ctrl-input">
@@ -1077,7 +1104,18 @@
                                     </div>
                                 </div>
                             </div>
+                        </div>
+                    </div>
 
+                    <!-- 1. PRESETS & PAGE LAYOUT -->
+                    <div class="opt-group">
+                        <div class="opt-group-header">
+                            <div class="opt-group-header-left">
+                                <i class="ti ti-layout-grid"></i>
+                                <span class="opt-group-title">Presets &amp; Page Layout</span>
+                            </div>
+                        </div>
+                        <div class="opt-group-body">
                             <div class="grid-2" style="margin-bottom: 10px;">
                                 <div class="field-row" style="margin-bottom: 0;">
                                     <span class="lbl">Columns</span>
@@ -1103,12 +1141,12 @@
                                 <label for="select-font">Worksheet Font</label>
                                 <select id="select-font" onchange="setSheetFont(this.value)" class="ctrl-input">
                                     <option value="'Architects Daughter', cursive">Architect's Daughter</option>
-                                    <option value="Arial, Helvetica, sans-serif">Arial</option>
+                                    <option value="Arial, Helvetica, sans-serif" selected>Arial</option>
                                     <option value="'Caveat', cursive">Caveat (Script)</option>
                                     <option value="'Comic Neue', cursive">Comic Neue</option>
                                     <option value="'Fredoka', sans-serif">Fredoka (Rounded)</option>
                                     <option value="Georgia, serif">Georgia</option>
-                                    <option value="'Inter', sans-serif" selected>Inter (Modern Sans)</option>
+                                    <option value="'Inter', sans-serif">Inter (Modern Sans)</option>
                                     <option value="'Plus Jakarta Sans', sans-serif">Jakarta Sans</option>
                                     <option value="'Lora', serif">Lora (Editorial Serif)</option>
                                     <option value="'Merriweather', serif">Merriweather (Serif)</option>
@@ -1132,36 +1170,6 @@
                             <div class="toggle-row" style="margin-bottom: 10px;">
                                 <input type="checkbox" id="chk-keep-together" checked onchange="toggleKeepTogether()">
                                 <label for="chk-keep-together">Keep sections together (prevent page-split)</label>
-                            </div>
-
-                            <div style="border-top: 1px solid var(--card-header-border); padding-top: 8px; margin-bottom: 10px;">
-                                <div class="toggle-row" style="margin-bottom: 6px;">
-                                    <input type="checkbox" id="toggle-two-pen" checked onchange="toggleTwoPenOptions()">
-                                    <label for="toggle-two-pen">Show Two-Color Review Protocol</label>
-                                </div>
-                                <div id="two-pen-colors-row" class="grid-2" style="padding-left: 22px;">
-                                    <div class="field-row" style="margin-bottom: 0;">
-                                        <label for="select-pen1-color" style="font-size: 8pt;">Pen 1 (From Memory)</label>
-                                        <select id="select-pen1-color" onchange="onFieldEdit()" class="ctrl-input" style="padding: 4px 6px; font-size: 8.5pt;">
-                                            <option value="Blue/Black" selected>Blue / Black</option>
-                                            <option value="Black">Black</option>
-                                            <option value="Blue">Blue</option>
-                                            <option value="Pencil">Pencil</option>
-                                            <option value="Dark Gray">Dark Gray</option>
-                                        </select>
-                                    </div>
-                                    <div class="field-row" style="margin-bottom: 0;">
-                                        <label for="select-pen2-color" style="font-size: 8pt;">Pen 2 (Check Notes)</label>
-                                        <select id="select-pen2-color" onchange="onFieldEdit()" class="ctrl-input" style="padding: 4px 6px; font-size: 8.5pt;">
-                                            <option value="Red/Green" selected>Red / Green</option>
-                                            <option value="Red">Red</option>
-                                            <option value="Green">Green</option>
-                                            <option value="Purple">Purple</option>
-                                            <option value="Orange">Orange</option>
-                                            <option value="Highlighter">Highlighter</option>
-                                        </select>
-                                    </div>
-                                </div>
                             </div>
 
                             <div style="border-top: 1px solid var(--card-header-border); padding-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; align-items: center;">
@@ -1263,6 +1271,52 @@
                                     <input type="text" id="input-subtitle" oninput="onFieldEdit()" placeholder="Unit / Quiz date" class="ctrl-input">
                                 </div>
                             </div>
+                            <div style="border-top: 1px solid var(--card-header-border); padding-top: 8px; margin-top: 10px;">
+                                <span class="lbl">Student Box (top right of the sheet)</span>
+                                <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 10px; margin: 4px 0 6px;">
+                                    <label class="toggle-row" style="margin: 0; font-size: 8.5pt;"><input type="checkbox" id="sb-name" checked onchange="onFieldEdit()"><span>Name</span></label>
+                                    <label class="toggle-row" style="margin: 0; font-size: 8.5pt;"><input type="checkbox" id="sb-date" checked onchange="onFieldEdit()"><span>Date</span></label>
+                                    <label class="toggle-row" style="margin: 0; font-size: 8.5pt;"><input type="checkbox" id="sb-period" checked onchange="onFieldEdit()"><span>Period</span></label>
+                                    <label class="toggle-row" style="margin: 0; font-size: 8.5pt;"><input type="checkbox" id="sb-class" onchange="onFieldEdit()"><span>Class</span></label>
+                                    <label class="toggle-row" style="margin: 0; font-size: 8.5pt;"><input type="checkbox" id="sb-teacher" onchange="onFieldEdit()"><span>Teacher</span></label>
+                                    <label class="toggle-row" style="margin: 0; font-size: 8.5pt;"><input type="checkbox" id="sb-score" onchange="onFieldEdit()"><span>Score</span></label>
+                                </div>
+                                <div class="field-row" style="margin-bottom: 0;">
+                                    <label for="sb-custom" style="font-size: 8.5pt;">Other fields (comma-separated)</label>
+                                    <input type="text" id="sb-custom" oninput="onFieldEdit()" placeholder="e.g., Lab Partner, Seat #" class="ctrl-input">
+                                </div>
+                                <span class="hint" style="font-size: 8pt;">Uncheck everything to hide the student box.</span>
+                            </div>
+                            <div style="border-top: 1px solid var(--card-header-border); padding-top: 8px; margin-top: 10px;">
+                                <div class="toggle-row" style="margin-bottom: 6px;">
+                                    <input type="checkbox" id="toggle-two-pen" checked onchange="toggleTwoPenOptions()">
+                                    <label for="toggle-two-pen">Show Two-Color Review Protocol</label>
+                                </div>
+                                <div id="two-pen-colors-row" class="grid-2" style="padding-left: 22px;">
+                                    <div class="field-row" style="margin-bottom: 0;">
+                                        <label for="select-pen1-color" style="font-size: 8pt;">Pen 1 (From Memory)</label>
+                                        <select id="select-pen1-color" onchange="onFieldEdit()" class="ctrl-input" style="padding: 4px 6px; font-size: 8.5pt;">
+                                            <option value="Blue/Black" selected>Blue / Black</option>
+                                            <option value="Black">Black</option>
+                                            <option value="Blue">Blue</option>
+                                            <option value="Pencil">Pencil</option>
+                                            <option value="Dark Gray">Dark Gray</option>
+                                        </select>
+                                    </div>
+                                    <div class="field-row" style="margin-bottom: 0;">
+                                        <label for="select-pen2-color" style="font-size: 8pt;">Pen 2 (Check Notes)</label>
+                                        <select id="select-pen2-color" onchange="onFieldEdit()" class="ctrl-input" style="padding: 4px 6px; font-size: 8.5pt;">
+                                            <option value="Red/Green" selected>Red / Green</option>
+                                            <option value="Red">Red</option>
+                                            <option value="Green">Green</option>
+                                            <option value="Purple">Purple</option>
+                                            <option value="Orange">Orange</option>
+                                            <option value="Highlighter">Highlighter</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
                         </div>
                     </div>
 
@@ -1683,6 +1737,12 @@ Chi-Square Test Statistic (χ²)</textarea>
                                         <span>line(s) per question</span>
                                     </label>
                                 </div>
+                                <span class="lbl" style="display: block; margin: 10px 0 4px;">Questions</span>
+                                <div id="editor-plan" style="display: flex; flex-direction: column; gap: 6px;"></div>
+                                <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px;">
+                                    <button type="button" onclick="addListItem('planQuestions')" class="btn btn-secondary btn-sm"><i class="ti ti-plus"></i> Add Question</button>
+                                    <button type="button" onclick="resetPlanQuestions()" class="btn btn-secondary btn-sm" title="Go back to the three standard questions"><i class="ti ti-restore"></i> Use Standard Questions</button>
+                                </div>
                             </div>
                         </div>
 
@@ -1822,6 +1882,11 @@ Chi-Square Test Statistic (χ²)</textarea>
 </div>
 
     <script>
+        const DEFAULT_PLAN_QUESTIONS = [
+            'My #1 "Red Zone" topic (Pen 2 corrections):',
+            'Specific practice task I will do tonight:',
+            'Question to ask my teacher before the quiz:'
+        ];
         const DEFAULT_SECTION_ORDER = ['sec1', 'sec2', 'sec3', 'sec6', 'sec7', 'sec8', 'sec9', 'sec10', 'sec11', 'sec13', 'sec4', 'sec5', 'sec12'];
         const DEFAULT_TRIAGE_SCALE = [
             { num: '1', label: 'Relearn' },
@@ -1848,7 +1913,7 @@ Chi-Square Test Statistic (χ²)</textarea>
         let state = {
             subject: 'science',
             level: 'regular',
-            font: "'Inter', sans-serif",
+            font: "Arial, Helvetica, sans-serif",
             fontSize: 'md',
             columns: 1,
             maxPages: 2,           // page count used when pageMode is 'fixed'
@@ -1863,6 +1928,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             scenarios: [],
             problems: [],
             problemLines: [],
+            planQuestions: [...DEFAULT_PLAN_QUESTIONS],   // My Study Plan prompts (editable)
             extraDualBlocks: [],   // extra Draw It & Compare It activities
             extraDiagrams: [],     // extra Label the Diagram diagrams
             extraSequences: [],    // extra Put It in Order sequences
@@ -1920,7 +1986,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             "Research Rules & Formats Recall": "Research Rules From Memory"
         };
         const TEXT_FIELD_IDS = [
-            'input-title', 'input-subtitle', 'input-sketch-prompt', 'sketch-height', 'sec3-mode',
+            'input-title', 'input-subtitle', 'sb-custom', 'input-sketch-prompt', 'sketch-height', 'sec3-mode',
             'matrix-col0', 'matrix-col1', 'matrix-col2', 'matrix-col3', 'matrix-col4', 'matrix-col-count', 'matrix-rows',
             'input-diagram-prompt', 'input-diagram-labels', 'input-diagram-count', 'input-sequence-steps',
             'input-sequence-why', 'input-error-statement', 'input-error-prompt',
@@ -1932,7 +1998,7 @@ Chi-Square Test Statistic (χ²)</textarea>
 
         const LINES_TOGGLE_IDS = ['lines-sec13', 'lines-sec2', 'lines-sec4', 'lines-sec5', 'lines-sec6', 'lines-sec7', 'lines-sec8', 'lines-sec9', 'lines-sec11', 'lines-sec12'];
         const CHECKBOX_FIELD_IDS = [
-            'toggle-two-pen', 'toggle-matrix', 'toggle-wordbank', 'chk-keep-together', 'chk-single-open', 'toggle-problem-answer', ...LINES_TOGGLE_IDS,
+            'toggle-two-pen', 'toggle-matrix', 'toggle-wordbank', 'chk-keep-together', 'chk-single-open', 'toggle-problem-answer', 'sb-name', 'sb-date', 'sb-period', 'sb-class', 'sb-teacher', 'sb-score', ...LINES_TOGGLE_IDS,
             ...DEFAULT_SECTION_ORDER.map(id => `enable-${id}`)
         ];
 
@@ -1948,7 +2014,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                 if (el) checkboxes[id] = el.checked;
             });
             return {
-                version: '1.1.1',
+                version: '1.2.0',
                 state: JSON.parse(JSON.stringify(state)),
                 fields,
                 checkboxes
@@ -1985,6 +2051,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                     if (!snap.fields || !(id in snap.fields)) document.getElementById(id).value = SPACE_DEFAULTS[id];
                 });
                 // Older guides don't store the Formula/Rules standard name: work it out from the saved name
+                if (!Array.isArray(snap.state.planQuestions)) state.planQuestions = [...DEFAULT_PLAN_QUESTIONS];
                 if (!Array.isArray(snap.state.extraDualBlocks)) state.extraDualBlocks = [];
                 if (!Array.isArray(snap.state.extraDiagrams)) state.extraDiagrams = [];
                 if (!Array.isArray(snap.state.extraSequences)) state.extraSequences = [];
@@ -2064,11 +2131,11 @@ Chi-Square Test Statistic (χ²)</textarea>
         const SETTINGS_STORAGE_KEY = 'humbleStudyGuide.settings.v1';
         const SETTINGS_STATE_KEYS = ['font', 'fontSize', 'columns', 'maxPages', 'pageTargetMode', 'pageMode', 'keepTogether', 'sectionOrder', 'triageScale'];
         const SETTINGS_FIELD_IDS = [
-            'select-pen1-color', 'select-pen2-color', 'sketch-height', 'sec3-mode', 'matrix-col-count', 'input-decoder-scaffold', ...SPACE_FIELD_IDS,
+            'select-pen1-color', 'select-pen2-color', 'sb-custom', 'sketch-height', 'sec3-mode', 'matrix-col-count', 'input-decoder-scaffold', ...SPACE_FIELD_IDS,
             ...DEFAULT_SECTION_ORDER.map(id => `instr-${id}`)
         ];
         const SETTINGS_CHECKBOX_IDS = [
-            'toggle-two-pen', 'toggle-matrix', 'toggle-wordbank', 'chk-keep-together', 'chk-single-open', 'toggle-problem-answer', ...LINES_TOGGLE_IDS,
+            'toggle-two-pen', 'toggle-matrix', 'toggle-wordbank', 'chk-keep-together', 'chk-single-open', 'toggle-problem-answer', 'sb-name', 'sb-date', 'sb-period', 'sb-class', 'sb-teacher', 'sb-score', ...LINES_TOGGLE_IDS,
             ...DEFAULT_SECTION_ORDER.map(id => `enable-${id}`)
         ];
         let DEFAULT_SETTINGS = null;
@@ -2143,7 +2210,7 @@ Chi-Square Test Statistic (χ²)</textarea>
 
         function captureSettings() {
             const snap = captureSnapshot();
-            const out = { type: 'humble-study-guide-settings', version: 2, subject: state.subject, level: state.level, state: {}, fields: {}, checkboxes: {} };
+            const out = { type: 'humble-study-guide-settings', version: 3, subject: state.subject, level: state.level, state: {}, fields: {}, checkboxes: {} };
             SETTINGS_STATE_KEYS.forEach(k => { if (snap.state[k] !== undefined) out.state[k] = snap.state[k]; });
             SETTINGS_FIELD_IDS.forEach(id => { if (id in snap.fields) out.fields[id] = snap.fields[id]; });
             SETTINGS_CHECKBOX_IDS.forEach(id => { if (id in snap.checkboxes) out.checkboxes[id] = snap.checkboxes[id]; });
@@ -2181,7 +2248,9 @@ Chi-Square Test Statistic (χ²)</textarea>
                 loadSubjectLevelPreset();
             }
             const snap = captureSnapshot();
-            const st = settings.state || {};
+            const st = { ...(settings.state || {}) };
+            // Settings saved before version 3 had Inter as the default font; the default is now Arial
+            if ((settings.version || 1) < 3 && st.font === "'Inter', sans-serif") st.font = "Arial, Helvetica, sans-serif";
             SETTINGS_STATE_KEYS.forEach(k => { if (st[k] !== undefined) snap.state[k] = st[k]; });
             const order = validSectionOrder(st.sectionOrder);
             if (order) snap.state.sectionOrder = order;
@@ -2279,7 +2348,7 @@ Chi-Square Test Statistic (χ²)</textarea>
         }
 
         // Both choices first bring back the previous guide, so cancelling the New wizard never loses it
-        function resumePreviousGuide(startNew) {
+        function resumePreviousGuide(startNew, saveFirst) {
             const rec = pendingResume;
             pendingResume = null;
             document.getElementById('resume-overlay').classList.remove('open');
@@ -2290,6 +2359,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             }
             guideAutosaveReady = true;
             recordHistory(true);
+            if (saveFirst) saveGuideToFile();   // download the previous guide as a .json file first
             if (startNew) openWizard();
         }
 
@@ -2624,7 +2694,7 @@ Chi-Square Test Statistic (χ²)</textarea>
 
         function saveGuideToFile() {
             const data = captureSnapshot();
-            const title = (data.fields.title || 'study_guide').trim().replace(/[^a-z0-9_-]+/gi, '_').toLowerCase();
+            const title = (data.fields['input-title'] || 'study_guide').trim().replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '').toLowerCase();
             const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -3213,6 +3283,21 @@ Chi-Square Test Statistic (χ²)</textarea>
                 `).join('');
             }
 
+            // 0b. My Study Plan questions
+            const planContainer = document.getElementById('editor-plan');
+            if (planContainer) {
+                if (!Array.isArray(state.planQuestions)) state.planQuestions = [...DEFAULT_PLAN_QUESTIONS];
+                planContainer.innerHTML = state.planQuestions.length ? state.planQuestions.map((item, idx) => `
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <span style="font-size: 8.5pt; font-weight: 700; color: #64748b; width: 14px; text-align: right;">${idx + 1}.</span>
+                        <input type="text" value="${escapeHtml(item)}" oninput="updateItem('planQuestions', ${idx}, this.value)" placeholder="e.g., One thing I still need to review:" class="ctrl-input">
+                        <button type="button" onclick="removeItem('planQuestions', ${idx})" class="btn-icon-sq" style="color: #b00020; border-color: #f0c0c8;" title="Delete question">
+                            <i class="ti ti-trash"></i>
+                        </button>
+                    </div>
+                `).join('') : '<span class="hint" style="font-size: 8pt;">No questions yet — click Add Question.</span>';
+            }
+
             // 1. Objectives
             const objContainer = document.getElementById('editor-objectives');
             objContainer.innerHTML = state.objectives.map((item, idx) => `
@@ -3349,8 +3434,16 @@ Chi-Square Test Statistic (χ²)</textarea>
             `).join('');
         }
 
+        function resetPlanQuestions() {
+            state.planQuestions = [...DEFAULT_PLAN_QUESTIONS];
+            renderSidebarEditors();
+            renderPreview();
+            recordHistory(true);
+        }
+
         function addListItem(listName) {
             if (listName === 'objectives') state.objectives.push('I can explain...');
+            if (listName === 'planQuestions') state.planQuestions.push('');
             if (listName === 'prompts') state.prompts.push({ q: 'Explain how/why...', starter: '', fillInBlank: false });
             if (listName === 'scenarios') state.scenarios.push('What happens if...? Predict the outcome and justify.');
             if (listName === 'problems') state.problems.push('');
@@ -3358,6 +3451,10 @@ Chi-Square Test Statistic (χ²)</textarea>
             renderSidebarEditors();
             renderPreview();
             recordHistory(true);
+            if (listName === 'planQuestions') {
+                const inputs = document.querySelectorAll('#editor-plan input');
+                if (inputs.length) inputs[inputs.length - 1].focus();
+            }
         }
 
         function removeItem(listName, index) {
@@ -3520,6 +3617,27 @@ Chi-Square Test Statistic (χ²)</textarea>
             }
             renderPreview();
             recordHistory(false);
+        }
+
+        // Student box (top right): Name on its own line, the other fields two per line
+        function studentBoxHtml() {
+            const labels = [['sb-name', 'Name'], ['sb-date', 'Date'], ['sb-period', 'Per'], ['sb-class', 'Class'], ['sb-teacher', 'Teacher'], ['sb-score', 'Score']]
+                .filter(([id]) => { const el = document.getElementById(id); return el && el.checked; })
+                .map(([, label]) => label);
+            (document.getElementById('sb-custom').value || '').split(',').map(t => t.trim()).filter(Boolean).forEach(t => labels.push(t));
+            if (!labels.length) return '';
+            const field = (label, extra) => `
+                <div class="flex items-end gap-1.5 ${extra}">
+                    <span class="font-bold text-slate-700 text-[11px] whitespace-nowrap">${escapeHtml(label)}:</span>
+                    <div class="flex-1 border-b border-slate-400 h-3.5"></div>
+                </div>`;
+            const rows = [];
+            let rest = labels;
+            if (labels[0] === 'Name') { rows.push(field('Name', '')); rest = labels.slice(1); }
+            for (let i = 0; i < rest.length; i += 2) {
+                rows.push(`<div class="flex items-center gap-3">${field(rest[i], 'flex-1')}${rest[i + 1] ? field(rest[i + 1], rest[i + 1] === 'Per' ? 'w-20' : 'flex-1') : ''}</div>`);
+            }
+            return `<div class="w-64 shrink-0 border border-slate-400 rounded-lg p-2 bg-slate-50/60 text-xs space-y-1.5">${rows.join('')}</div>`;
         }
 
         function formatSectionHeading(rawTitle, dynamicNumber) {
@@ -4013,7 +4131,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                                 ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
                             <div class="grid grid-cols-1 gap-2.5 text-xs">
-                                ${['1. My #1 "Red Zone" topic (Pen 2 corrections):', '2. Specific practice task I will do tonight:', '3. Question to ask my teacher before the quiz:'].map(q => (lineCount === 1 && !isTwoCol) ? `
+                                ${(Array.isArray(state.planQuestions) ? state.planQuestions : DEFAULT_PLAN_QUESTIONS).map((pq, pi) => `${pi + 1}. ${pq}`).map(q => (lineCount === 1 && !isTwoCol) ? `
                                     <div class="flex items-end gap-2">
                                         <span class="font-bold text-slate-800 shrink-0">${escapeHtml(q)}</span>
                                         <div class="wl flex-1 border-b border-slate-400 h-6"></div>
@@ -4054,23 +4172,8 @@ Chi-Square Test Statistic (χ²)</textarea>
                             <h1 class="text-xl font-extrabold text-slate-950 tracking-tight leading-snug">${escapeHtml(title)}</h1>
                         </div>
 
-                        <!-- Student Name / Date / Period Block -->
-                        <div class="w-64 shrink-0 border border-slate-400 rounded-lg p-2 bg-slate-50/60 text-xs space-y-1.5">
-                            <div class="flex items-end gap-1.5">
-                                <span class="font-bold text-slate-700 text-[11px]">Name:</span>
-                                <div class="flex-1 border-b border-slate-400 h-3.5"></div>
-                            </div>
-                            <div class="flex items-center gap-3">
-                                <div class="flex items-end gap-1.5 flex-1">
-                                    <span class="font-bold text-slate-700 text-[11px]">Date:</span>
-                                    <div class="flex-1 border-b border-slate-400 h-3.5"></div>
-                                </div>
-                                <div class="flex items-end gap-1.5 w-20">
-                                    <span class="font-bold text-slate-700 text-[11px]">Per:</span>
-                                    <div class="flex-1 border-b border-slate-400 h-3.5"></div>
-                                </div>
-                            </div>
-                        </div>
+                        <!-- Student box: fields chosen in Header & Student Block -->
+                        ${studentBoxHtml()}
                     </div>
 
                     ${showTwoPen ? `
@@ -4386,12 +4489,14 @@ Chi-Square Test Statistic (χ²)</textarea>
                 if (el) { el.dataset.refHidden = el.style.display; el.style.display = 'none'; }
             });
             document.getElementById('reference-view').style.display = 'block';
+            document.body.classList.add('reference-mode');
             viewport.scrollTop = 0;
         }
 
         function closeReferenceView() {
             if (!referenceOpen) return;
             referenceOpen = false;
+            document.body.classList.remove('reference-mode');
             document.getElementById('reference-view').style.display = 'none';
             ['.preview-bar', '#page-overflow-warning', '#paper-wrapper', '.export-tray'].forEach(sel => {
                 const el = document.querySelector(`#preview-viewport ${sel}`);
@@ -4450,6 +4555,10 @@ Chi-Square Test Statistic (χ²)</textarea>
             const view = document.getElementById('reference-view');
             view.innerHTML = `
                 <div class="ref-intro">
+                    <div class="ref-actions">
+                        <button type="button" id="btn-ref-pdf" class="btn btn-primary btn-sm" onclick="saveReferenceToPdf()"><i class="ti ti-file-type-pdf"></i> Download PDF</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="printReference()"><i class="ti ti-printer"></i> Print</button>
+                    </div>
                     <h2><i class="ti ti-book"></i> Content Reference</h2>
                     <p>Every section you can add to a study guide, with a <strong>${subjName}</strong> example (${level === 'advanced' ? 'Advanced / AP' : 'Regular'}). This page is for reference only — it doesn't change your guide. Use the <strong>Sections</strong> tab to add or remove sections.</p>
                 </div>
@@ -4466,7 +4575,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                         <p class="ref-desc">${info.desc}</p>
                         <p class="ref-for">${rec.length ? `<strong>Recommended for:</strong> ${rec.join(', ')}` : (id === 'sec12' || id === 'sec1' ? '<strong>Included in every guide by default.</strong>' : 'Available for any subject.')}</p>
                         <div class="ref-example-label">Example</div>
-                        <div class="ref-example" style="font-family: var(--sheet-font, 'Inter', sans-serif);">${examples[id] || ''}</div>
+                        <div class="ref-example" style="font-family: var(--sheet-font, Arial, Helvetica, sans-serif);">${examples[id] || ''}</div>
                     </div>`;
                 }).join('')}`;
             view.style.setProperty('--sheet-font', state.font);
@@ -4474,6 +4583,70 @@ Chi-Square Test Statistic (χ²)</textarea>
                 const name = document.getElementById(`title-${id}`).value || (SECTION_INFO[id] || {}).name || id;
                 return `<button type="button" class="ref-jump" onclick="jumpToReference('${id}')">${escapeHtml(name)}</button>`;
             }).join('');
+        }
+
+        // Printing the reference uses real page margins (the guide itself prints edge-to-edge)
+        let refPrintStyle = null;
+        function addReferencePrintMargins() {
+            if (!referenceOpen || refPrintStyle) return;
+            refPrintStyle = document.createElement('style');
+            refPrintStyle.textContent = '@page { size: letter portrait; margin: 0.5in; }';
+            document.head.appendChild(refPrintStyle);
+        }
+        function removeReferencePrintMargins() {
+            if (refPrintStyle) { refPrintStyle.remove(); refPrintStyle = null; }
+        }
+        window.addEventListener('beforeprint', addReferencePrintMargins);
+        window.addEventListener('afterprint', removeReferencePrintMargins);
+
+        function printReference() {
+            addReferencePrintMargins();
+            window.print();
+        }
+
+        // Push any card that would straddle a page onto the next page (for the PDF)
+        function layoutReferenceForPdf(view, pageHeight) {
+            const blocks = [...view.querySelectorAll(':scope > .ref-intro, :scope > .ref-card')];
+            blocks.forEach(b => { b.style.marginTop = ''; });
+            const viewTop = () => view.getBoundingClientRect().top;
+            blocks.forEach(b => {
+                const r = b.getBoundingClientRect();
+                const top = r.top - viewTop();
+                const bottom = top + r.height;
+                const boundary = (Math.floor(top / pageHeight) + 1) * pageHeight;
+                if (bottom > boundary && r.height < pageHeight) {
+                    const current = parseFloat(getComputedStyle(b).marginTop) || 0;
+                    b.style.marginTop = `${current + (boundary - top) + 4}px`;
+                }
+            });
+            return blocks;
+        }
+
+        async function saveReferenceToPdf() {
+            const view = document.getElementById('reference-view');
+            const btn = document.getElementById('btn-ref-pdf');
+            const origHtml = btn ? btn.innerHTML : '';
+            if (btn) { btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader-2"></i> Generating PDF...'; }
+            view.classList.add('ref-exporting');
+            let blocks = [];
+            try {
+                // 0.5in margins on letter paper: 7.5in x 10in of content = 720 x 960 CSS px
+                blocks = layoutReferenceForPdf(view, 960);
+                const subj = subjectLabel(document.getElementById('ref-subject').value || 'science');
+                const filename = ('section_reference_' + subj).replace(/[^a-z0-9_-]+/gi, '_').toLowerCase() + '.pdf';
+                await html2pdf().set({
+                    margin: 0.5,
+                    filename,
+                    image: { type: 'jpeg', quality: 0.98 },
+                    html2canvas: { scale: 2, useCORS: true, letterRendering: true, windowWidth: 720 },
+                    jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' },
+                    pagebreak: { mode: ['css'] }
+                }).from(view).save();
+            } finally {
+                blocks.forEach(b => { b.style.marginTop = ''; });
+                view.classList.remove('ref-exporting');
+                if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+            }
         }
 
         function jumpToReference(id) {
@@ -6855,7 +7028,7 @@ Chi-Square Test Statistic (χ²)</textarea>
     </script>
     <!-- CONTINUE OR START NEW (shown when the page loads with a saved guide) -->
     <div id="resume-overlay" class="wiz-overlay" role="dialog" aria-modal="true" aria-labelledby="resume-title">
-        <div class="wiz-card" style="width: min(520px, 100%);">
+        <div class="wiz-card" style="width: min(640px, 100%);">
             <div class="wiz-head">
                 <div>
                     <div id="resume-title" class="wiz-title">Welcome back!</div>
@@ -6873,7 +7046,10 @@ Chi-Square Test Statistic (χ²)</textarea>
             </div>
             <div class="wiz-foot">
                 <button type="button" class="btn btn-secondary" onclick="resumePreviousGuide(true)"><i class="ti ti-file-plus"></i> Start a New Guide</button>
-                <button type="button" id="btn-resume-continue" class="btn btn-primary" onclick="resumePreviousGuide(false)"><i class="ti ti-arrow-right"></i> Continue Where I Left Off</button>
+                <div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px;">
+                    <button type="button" class="btn btn-light-blue" onclick="resumePreviousGuide(true, true)" title="Download your last guide as a file, then start a new one"><i class="ti ti-device-floppy"></i> Save File &amp; Start a New Guide</button>
+                    <button type="button" id="btn-resume-continue" class="btn btn-primary" onclick="resumePreviousGuide(false)"><i class="ti ti-arrow-right"></i> Continue Where I Left Off</button>
+                </div>
             </div>
         </div>
     </div>
