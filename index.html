@@ -2741,6 +2741,17 @@ Chi-Square Test Statistic (χ²)</textarea>
         function wizSetSubject(subj) { wiz.subject = subj; wiz.topic = 0; wizLoadSectionsForSubject(); wizRender(); }
         function wizSetLevel(level) { wiz.level = level; wiz.topic = 0; wizRender(); }
         function wizSetTopic(i) { wiz.topic = i; wiz.examples = true; wizRender(); }
+        function wizPrefillTitle() {
+            if (wiz.titleEdited) return;
+            if (wiz.examples) {
+                const t = getSubjectTopics(wiz.subject, wiz.level)[wiz.topic] || getSubjectTopics(wiz.subject, wiz.level)[0];
+                wiz.title = t.pack.title || '';
+                wiz.subtitle = t.pack.subtitle || '';
+            } else {
+                wiz.title = 'Study Guide';
+                wiz.subtitle = 'Date/Unit';
+            }
+        }
         function wizSetExamples(on) { wiz.examples = on; wizRender(); }
         function wizResetRecommended() {
             wiz.selected = [...(SUBJECT_RECOMMENDED_SECTIONS[wiz.subject] || SUBJECT_RECOMMENDED_SECTIONS.other)];
@@ -2791,7 +2802,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             const body = document.getElementById('wiz-body');
             const keepScroll = body.scrollTop;
             const subjName = escapeHtml(subjectLabel(wiz.subject));
-            const steps = ['Subject', 'Sections', 'Examples'];
+            const steps = ['Subject', 'Sections', 'Examples', 'Title'];
             document.getElementById('wiz-steps').innerHTML = steps.map((t, i) =>
                 `<span class="wiz-step ${i + 1 === wiz.step ? 'active' : (i + 1 < wiz.step ? 'done' : '')}">${i + 1}. ${t}</span>`).join('');
 
@@ -2851,6 +2862,21 @@ Chi-Square Test Statistic (χ²)</textarea>
                         <span>Save these sections and this order as my default for <strong>${subjName}</strong></span>
                     </label>
                     ${wiz.selected.length ? '' : '<div class="wiz-note">Add at least one section to continue.</div>'}`;
+            } else if (wiz.step === 4) {
+                wizPrefillTitle();
+                body.innerHTML = `
+                    <p class="wiz-h">Name your study guide</p>
+                    <p class="wiz-sub">These appear at the top of the sheet. You can change them later on the Content tab.</p>
+                    <div style="display: flex; flex-direction: column; gap: 12px; max-width: 520px;">
+                        <div class="field-row" style="margin-bottom: 0;">
+                            <label for="wiz-title-input">Study Guide Title</label>
+                            <input type="text" id="wiz-title-input" class="ctrl-input" maxlength="120" value="${escapeHtml(wiz.title)}" placeholder="Study Guide" oninput="wiz.title = this.value; wiz.titleEdited = true;">
+                        </div>
+                        <div class="field-row" style="margin-bottom: 0;">
+                            <label for="wiz-subtitle-input">Quiz Date / Unit Subtitle</label>
+                            <input type="text" id="wiz-subtitle-input" class="ctrl-input" maxlength="120" value="${escapeHtml(wiz.subtitle)}" placeholder="Date/Unit" oninput="wiz.subtitle = this.value; wiz.titleEdited = true;">
+                        </div>
+                    </div>`;
             } else {
                 body.innerHTML = `
                     <p class="wiz-h">Start with ${subjName} examples?</p>
@@ -2884,7 +2910,11 @@ Chi-Square Test Statistic (χ²)</textarea>
             body.scrollTop = keepScroll;
             document.getElementById('wiz-back').style.visibility = wiz.step === 1 ? 'hidden' : 'visible';
             const next = document.getElementById('wiz-next');
-            next.innerHTML = wiz.step === 3 ? '<i class="ti ti-check"></i> Create Study Guide' : 'Next <i class="ti ti-arrow-right"></i>';
+            next.innerHTML = wiz.step === 4 ? '<i class="ti ti-check"></i> Create Study Guide' : 'Next <i class="ti ti-arrow-right"></i>';
+            if (wiz.step === 4) {
+                const t = document.getElementById('wiz-title-input');
+                if (t) { t.focus(); t.select(); }
+            }
             next.disabled = wiz.step === 2 && wiz.selected.length === 0;
         }
 
@@ -2892,7 +2922,7 @@ Chi-Square Test Statistic (χ²)</textarea>
         function wizNext() {
             if (!wiz) return;
             if (wiz.step === 2 && !wiz.selected.length) return;
-            if (wiz.step < 3) { wiz.step += 1; document.getElementById('wiz-body').scrollTop = 0; wizRender(); return; }
+            if (wiz.step < 4) { wiz.step += 1; document.getElementById('wiz-body').scrollTop = 0; wizRender(); return; }
             wizFinish();
         }
 
@@ -2920,6 +2950,9 @@ Chi-Square Test Statistic (χ²)</textarea>
                     applySectionTitles();
                 }
                 clearDiagramImage(true);
+                // Title & date from the wizard's last step
+                document.getElementById('input-title').value = w.title || '';
+                document.getElementById('input-subtitle').value = w.subtitle || '';
 
                 state.sectionOrder = [...w.selected, ...DEFAULT_SECTION_ORDER.filter(id => !w.selected.includes(id))];
                 DEFAULT_SECTION_ORDER.forEach(id => {
@@ -6688,6 +6721,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             document.addEventListener('keydown', e => {
                 if (e.key === 'Escape' && document.getElementById('wizard-overlay').classList.contains('open') && !smDrag) closeWizard();
                 if (e.key === 'Escape' && document.getElementById('rename-overlay').classList.contains('open')) closeRenameSections();
+                if (e.key === 'Enter' && wiz && wiz.step === 4 && e.target.matches('#wiz-title-input, #wiz-subtitle-input')) wizNext();
                 if (e.key === 'Enter' && document.getElementById('rename-overlay').classList.contains('open') && e.target.matches('#rename-body input')) saveRenameSections();
             });
             ['sm-active-list', 'sm-off-list'].forEach(id => {
