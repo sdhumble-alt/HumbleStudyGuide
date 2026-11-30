@@ -1,0 +1,1811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cross-Curricular Retrieval Study Guide Builder</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Google Fonts: Common & Fun Classroom Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=Caveat:wght@600;700&family=Comic+Neue:wght@400;700&family=Fredoka:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Merriweather:wght@400;700;900&family=Patrick+Hand&family=Plus+Jakarta+Sans:wght@600;700;800&family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+        h1, h2, h3, .font-heading {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        /* Allow custom font selection on the printable study guide sheet to override heading defaults */
+        #paper-sheet, #paper-sheet h1, #paper-sheet h2, #paper-sheet h3 {
+            font-family: var(--sheet-font, 'Inter', sans-serif);
+        }
+
+        /* Exact US Letter Paper Dimensions (8.5in x 11in at 96dpi = 816px x 1056px) */
+        .paper-sheet {
+            width: 816px;
+            min-height: 1056px;
+            background: white;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.08);
+            position: relative;
+            transform-origin: top center;
+            transition: transform 0.2s ease;
+        }
+
+        /* Visual Page Break Line at 11 inches (1056px) */
+        .page-break-marker {
+            position: absolute;
+            top: 1056px;
+            left: 0;
+            right: 0;
+            border-top: 2px dashed #94a3b8;
+            pointer-events: none;
+            z-index: 20;
+            display: flex;
+            justify-content: space-between;
+            padding: 2px 12px;
+        }
+
+        /* Custom scrollbar for editor sidebar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Print Media Rules: Hide UI chrome and print the scaled worksheet cleanly */
+        @media print {
+            @page {
+                size: letter portrait;
+                margin: 0;
+            }
+            body {
+                background: white !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+            #app-header, #editor-sidebar, #canvas-toolbar, .page-break-marker, #scale-warning-banner {
+                display: none !important;
+            }
+            #main-workspace {
+                display: block !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
+            #preview-viewport {
+                padding: 0 !important;
+                margin: 0 !important;
+                background: white !important;
+                overflow: visible !important;
+                display: block !important;
+                height: auto !important;
+            }
+            #paper-wrapper {
+                width: 816px !important;
+                height: auto !important;
+                margin: 0 !important;
+                transform: none !important;
+            }
+            #paper-sheet {
+                box-shadow: none !important;
+                margin: 0 !important;
+                width: 816px !important;
+                min-height: auto !important;
+            }
+            .keep-together-active .study-section {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+            }
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden text-slate-800">
+
+    <!-- Top Navigation & Control Bar -->
+    <header id="app-header" class="bg-slate-900 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shadow-md z-30 shrink-0">
+        <div class="flex items-center gap-2.5">
+            <div class="bg-emerald-500 p-1.5 rounded-lg text-slate-950">
+                <i data-lucide="layers" class="w-5 h-5"></i>
+            </div>
+            <div>
+                <h1 class="text-sm sm:text-base font-bold leading-tight tracking-tight">Retrieval Study Guide Studio</h1>
+                <p class="text-[11px] text-slate-400 hidden xl:block">Cross-Curricular Evidence-Based Study Guide Builder</p>
+            </div>
+        </div>
+
+        <!-- File, Undo/Redo, Preset & Layout Controls -->
+        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <!-- File Actions: New / Save / Load -->
+            <div class="flex items-center bg-slate-800 rounded-lg p-1 border border-slate-700 gap-0.5">
+                <button onclick="createNewGuide()" title="Start a blank study guide" class="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold text-slate-200 hover:bg-slate-700 transition">
+                    <i data-lucide="file-plus" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    <span class="hidden sm:inline">New</span>
+                </button>
+                <button onclick="saveGuideToFile()" title="Save study guide to your computer (.json)" class="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold text-slate-200 hover:bg-slate-700 transition">
+                    <i data-lucide="download" class="w-3.5 h-3.5 text-sky-400"></i>
+                    <span class="hidden sm:inline">Save</span>
+                </button>
+                <label title="Load a saved study guide (.json)" class="cursor-pointer flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold text-slate-200 hover:bg-slate-700 transition">
+                    <i data-lucide="folder-open" class="w-3.5 h-3.5 text-amber-400"></i>
+                    <span class="hidden sm:inline">Load</span>
+                    <input type="file" id="input-load-json" accept=".json,application/json" onchange="loadGuideFromFile(event)" class="hidden">
+                </label>
+            </div>
+
+            <!-- Undo / Redo -->
+            <div class="flex items-center bg-slate-800 rounded-lg p-1 border border-slate-700 gap-0.5">
+                <button id="btn-undo" onclick="undo()" disabled title="Undo (Ctrl+Z)" class="p-1.5 rounded-md text-xs font-semibold text-slate-300 hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none transition">
+                    <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+                </button>
+                <button id="btn-redo" onclick="redo()" disabled title="Redo (Ctrl+Y)" class="p-1.5 rounded-md text-xs font-semibold text-slate-300 hover:bg-slate-700 disabled:opacity-35 disabled:pointer-events-none transition">
+                    <i data-lucide="redo-2" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+
+            <!-- Alphabetized Subject Area & Level Selectors -->
+            <div class="flex items-center bg-slate-800 rounded-lg p-1 border border-slate-700 gap-1">
+                <div class="flex items-center px-1.5 text-slate-400">
+                    <i data-lucide="book-open" class="w-3.5 h-3.5 mr-1 text-emerald-400"></i>
+                    <select id="preset-subject" onchange="loadSubjectLevelPreset()" aria-label="Subject Area" class="bg-slate-800 text-white text-xs font-semibold rounded py-1 pr-1 focus:outline-none cursor-pointer">
+                        <option value="cte">CTE (Career & Tech Ed)</option>
+                        <option value="ela">English / ELA</option>
+                        <option value="health">Health & Wellness</option>
+                        <option value="math">Mathematics</option>
+                        <option value="other">Other / General</option>
+                        <option value="arts">Performing & Visual Arts</option>
+                        <option value="reading">Reading & Literacy</option>
+                        <option value="science" selected>Science</option>
+                        <option value="social_studies">Social Studies</option>
+                        <option value="world_lang">World Languages</option>
+                    </select>
+                </div>
+                <div class="h-4 w-px bg-slate-700"></div>
+                <div class="flex items-center">
+                    <button id="btn-lvl-regular" onclick="setCourseLevel('regular')" class="px-2 py-1 rounded-md text-xs font-semibold transition bg-emerald-600 text-white">
+                        Regular
+                    </button>
+                    <button id="btn-lvl-advanced" onclick="setCourseLevel('advanced')" class="px-2 py-1 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white">
+                        Advanced / AP
+                    </button>
+                </div>
+            </div>
+
+            <!-- Column Toggle -->
+            <div class="flex items-center bg-slate-800 rounded-lg p-1 border border-slate-700">
+                <button id="btn-col-1" onclick="setColumns(1)" class="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold transition bg-indigo-600 text-white">
+                    <i data-lucide="square" class="w-3.5 h-3.5"></i> 1 Col
+                </button>
+                <button id="btn-col-2" onclick="setColumns(2)" class="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white">
+                    <i data-lucide="columns-2" class="w-3.5 h-3.5"></i> 2 Cols
+                </button>
+            </div>
+
+            <!-- Font Selector (Common & Fun Fonts) -->
+            <div class="flex items-center bg-slate-800 rounded-lg p-1 border border-slate-700 px-1.5" title="Choose worksheet font">
+                <i data-lucide="type" class="w-3.5 h-3.5 mr-1 text-sky-400 shrink-0"></i>
+                <select id="select-font" onchange="setSheetFont(this.value)" aria-label="Worksheet Font" class="bg-slate-800 text-white text-xs font-semibold rounded py-1 pr-1 focus:outline-none cursor-pointer">
+                    <optgroup label="Common & Clean">
+                        <option value="'Inter', sans-serif" selected>Inter (Modern Sans)</option>
+                        <option value="'Plus Jakarta Sans', sans-serif">Jakarta Sans</option>
+                        <option value="'Roboto', sans-serif">Roboto</option>
+                        <option value="Arial, Helvetica, sans-serif">Arial</option>
+                        <option value="'Merriweather', serif">Merriweather (Serif)</option>
+                        <option value="'Lora', serif">Lora (Editorial Serif)</option>
+                        <option value="Georgia, serif">Georgia</option>
+                        <option value="'Times New Roman', Times, serif">Times New Roman</option>
+                    </optgroup>
+                    <optgroup label="Fun & Handwritten">
+                        <option value="'Comic Neue', cursive">Comic Neue</option>
+                        <option value="'Fredoka', sans-serif">Fredoka (Rounded)</option>
+                        <option value="'Patrick Hand', cursive">Patrick Hand</option>
+                        <option value="'Architects Daughter', cursive">Architect's Daughter</option>
+                        <option value="'Caveat', cursive">Caveat (Script)</option>
+                    </optgroup>
+                </select>
+            </div>
+
+            <!-- Page Target Toggle -->
+            <div class="flex items-center bg-slate-800 rounded-lg p-1 border border-slate-700">
+                <button id="btn-pages-1" onclick="setMaxPages(1)" class="px-2 py-1 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white">
+                    1 Page
+                </button>
+                <button id="btn-pages-2" onclick="setMaxPages(2)" class="px-2 py-1 rounded-md text-xs font-semibold transition bg-indigo-600 text-white">
+                    2 Pages Max
+                </button>
+            </div>
+
+            <!-- Keep Sections Together Toggle -->
+            <button id="btn-keep-together" onclick="toggleKeepTogether()" title="Prevent section boxes from splitting across the Page 1 / Page 2 break" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/40 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition">
+                <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                <span class="hidden 2xl:inline">Keep Together:</span>
+                <span id="keep-together-status" class="font-bold">ON</span>
+            </button>
+
+            <!-- Print / Export PDF Button -->
+            <button onclick="window.print()" class="flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs px-3 py-1.5 rounded-lg shadow transition">
+                <i data-lucide="printer" class="w-4 h-4"></i>
+                <span>Print / PDF</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Split Workspace -->
+    <div id="main-workspace" class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+        <!-- Left Sidebar: Content Editor & Teacher Instructions -->
+        <aside id="editor-sidebar" class="w-full lg:w-[440px] xl:w-[480px] bg-white border-r border-slate-200 flex flex-col h-[48vh] lg:h-full shrink-0 z-20">
+            
+            <!-- Sidebar Mode Tabs -->
+            <div class="flex border-b border-slate-200 bg-slate-50 px-3 pt-2 gap-1.5 shrink-0">
+                <button id="tab-btn-builder" onclick="switchSidebarTab('builder')" class="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-t-lg border-t border-x border-slate-200 bg-white text-indigo-700 -mb-px">
+                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i> Guide Builder
+                </button>
+                <button id="tab-btn-guide" onclick="switchSidebarTab('guide')" class="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-t-lg border-t border-x border-transparent text-slate-600 hover:text-slate-900">
+                    <i data-lucide="help-circle" class="w-3.5 h-3.5 text-emerald-600"></i> Teacher & App Guide
+                </button>
+            </div>
+
+            <!-- TAB 1: GUIDE BUILDER -->
+            <div id="sidebar-panel-builder" class="flex-1 overflow-y-auto p-4 space-y-4">
+                
+                <!-- Quick Clear Utilities Bar -->
+                <div class="bg-slate-100 border border-slate-200 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold text-slate-600 flex items-center gap-1">
+                        <i data-lucide="eraser" class="w-3.5 h-3.5 text-rose-500"></i> Quick Reset:
+                    </span>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button onclick="clearEntries()" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 border border-slate-300 transition">
+                            Clear Entries
+                        </button>
+                        <button onclick="clearInstructions()" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-white hover:bg-amber-50 text-slate-700 hover:text-amber-700 border border-slate-300 transition">
+                            Clear Instructions
+                        </button>
+                        <button onclick="clearBoth()" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-rose-600 hover:bg-rose-500 text-white transition">
+                            Clear Both
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Modular Section Selector (Include / Exclude Sections) -->
+                <div class="bg-slate-900 text-white rounded-xl p-3 space-y-2 shadow-sm">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                            <i data-lucide="toggle-right" class="w-4 h-4"></i> Active Sections (Include / Exclude)
+                        </span>
+                        <span class="text-[10px] text-slate-400">Use ▲▼ on cards to reorder</span>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <label class="cursor-pointer">
+                            <input type="checkbox" id="enable-sec1" checked onchange="syncSectionState('sec1')" class="hidden">
+                            <span id="pill-sec1" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-emerald-600 text-white transition inline-block">Topic Triage</span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="checkbox" id="enable-sec2" checked onchange="syncSectionState('sec2')" class="hidden">
+                            <span id="pill-sec2" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-emerald-600 text-white transition inline-block">Core Prompts</span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="checkbox" id="enable-sec3" checked onchange="syncSectionState('sec3')" class="hidden">
+                            <span id="pill-sec3" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-emerald-600 text-white transition inline-block">Sketch & Matrix</span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="checkbox" id="enable-sec6" onchange="syncSectionState('sec6')" class="hidden">
+                            <span id="pill-sec6" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-700 text-slate-300 transition inline-block">+ Diagram Labels</span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="checkbox" id="enable-sec7" onchange="syncSectionState('sec7')" class="hidden">
+                            <span id="pill-sec7" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-700 text-slate-300 transition inline-block">+ Sequence Strip</span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="checkbox" id="enable-sec8" onchange="syncSectionState('sec8')" class="hidden">
+                            <span id="pill-sec8" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-700 text-slate-300 transition inline-block">+ Spot the Error</span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="checkbox" id="enable-sec9" onchange="syncSectionState('sec9')" class="hidden">
+                            <span id="pill-sec9" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-700 text-slate-300 transition inline-block">+ Data / Source</span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="checkbox" id="enable-sec10" onchange="syncSectionState('sec10')" class="hidden">
+                            <span id="pill-sec10" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-700 text-slate-300 transition inline-block">+ Formula / Rules</span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="checkbox" id="enable-sec11" onchange="syncSectionState('sec11')" class="hidden">
+                            <span id="pill-sec11" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-700 text-slate-300 transition inline-block">+ Quick-Fire Grid</span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="checkbox" id="enable-sec4" checked onchange="syncSectionState('sec4')" class="hidden">
+                            <span id="pill-sec4" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-emerald-600 text-white transition inline-block">Transfer / Scenarios</span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="checkbox" id="enable-sec5" checked onchange="syncSectionState('sec5')" class="hidden">
+                            <span id="pill-sec5" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-emerald-600 text-white transition inline-block">Concept Clusters</span>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="checkbox" id="enable-sec12" onchange="syncSectionState('sec12')" class="hidden">
+                            <span id="pill-sec12" class="px-2 py-1 rounded-md text-[11px] font-semibold bg-slate-700 text-slate-300 transition inline-block">+ Action Plan</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Header & Student Info Card (Course/Subject Tag Removed) -->
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                            <i data-lucide="file-text" class="w-4 h-4 text-indigo-600"></i> Header & Student Block
+                        </h2>
+                        <label class="flex items-center gap-1.5 text-xs font-medium text-slate-600 cursor-pointer">
+                            <input type="checkbox" id="toggle-two-pen" checked onchange="onFieldEdit()" class="rounded text-indigo-600 focus:ring-indigo-500">
+                            <span>2-Color Pen Box</span>
+                        </label>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Study Guide Title</label>
+                            <input type="text" id="input-title" oninput="onFieldEdit()" class="w-full px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Quiz Date / Unit Subtitle</label>
+                            <input type="text" id="input-subtitle" oninput="onFieldEdit()" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Reorderable Section Cards Container -->
+                <div id="section-cards-container" class="space-y-4">
+
+                    <!-- Section 1: Topic Triage -->
+                    <div id="card-editor-sec1" data-sec="sec1" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="moveSection('sec1', -1)" title="Move section up" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-up" class="w-3 h-3"></i></button>
+                                <button onclick="moveSection('sec1', 1)" title="Move section down" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-down" class="w-3 h-3"></i></button>
+                            </div>
+                            <input type="text" id="title-sec1" oninput="onFieldEdit()" value="Topic Triage & Confidence Self-Check" class="text-xs font-extrabold uppercase tracking-wider text-emerald-700 bg-transparent border-b border-transparent hover:border-emerald-300 focus:border-emerald-500 focus:outline-none w-full">
+                            <button onclick="addListItem('objectives')" class="shrink-0 text-xs bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-semibold px-2 py-0.5 rounded-md flex items-center gap-1">
+                                <i data-lucide="plus" class="w-3 h-3"></i> Add
+                            </button>
+                        </div>
+                        <input type="text" id="instr-sec1" oninput="onFieldEdit()" value="1 = Relearn • 2 = Shaky • 3 = Mastered" placeholder="Optional section badge/instructions..." class="w-full px-2 py-1 text-[11px] bg-white border border-slate-200 rounded text-slate-600 focus:outline-none">
+                        <div id="editor-objectives" class="space-y-2"></div>
+                    </div>
+
+                    <!-- Section 2: Core Mechanism / Concept Prompts -->
+                    <div id="card-editor-sec2" data-sec="sec2" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="moveSection('sec2', -1)" title="Move section up" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-up" class="w-3 h-3"></i></button>
+                                <button onclick="moveSection('sec2', 1)" title="Move section down" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-down" class="w-3 h-3"></i></button>
+                            </div>
+                            <input type="text" id="title-sec2" oninput="onFieldEdit()" value="Core Concept & Process Prompts (Closed-Note)" class="text-xs font-extrabold uppercase tracking-wider text-blue-700 bg-transparent border-b border-transparent hover:border-blue-300 focus:border-blue-500 focus:outline-none w-full">
+                            <button onclick="addListItem('prompts')" class="shrink-0 text-xs bg-blue-100 hover:bg-blue-200 text-blue-800 font-semibold px-2 py-0.5 rounded-md flex items-center gap-1">
+                                <i data-lucide="plus" class="w-3 h-3"></i> Add
+                            </button>
+                        </div>
+                        <input type="text" id="instr-sec2" oninput="onFieldEdit()" value="" placeholder="Optional section instructions on worksheet..." class="w-full px-2 py-1 text-[11px] bg-white border border-slate-200 rounded text-slate-600 focus:outline-none">
+                        <div id="editor-prompts" class="space-y-2.5"></div>
+                    </div>
+
+                    <!-- Section 3: Visual / System Sketchpad & Comparison Matrix -->
+                    <div id="card-editor-sec3" data-sec="sec3" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+                        <div class="flex items-center gap-1.5">
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="moveSection('sec3', -1)" title="Move section up" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-up" class="w-3 h-3"></i></button>
+                                <button onclick="moveSection('sec3', 1)" title="Move section down" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-down" class="w-3 h-3"></i></button>
+                            </div>
+                            <input type="text" id="title-sec3" oninput="onFieldEdit()" value="Dual-Coding Sketchpad & Comparison Matrix" class="text-xs font-extrabold uppercase tracking-wider text-purple-700 bg-transparent border-b border-transparent hover:border-purple-300 focus:border-purple-500 focus:outline-none w-full">
+                        </div>
+                        
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="text-[11px] font-semibold text-slate-600">Sketch / Diagram Box Instructions</label>
+                                <select id="sketch-height" onchange="onFieldEdit()" class="text-[11px] bg-white border border-slate-300 rounded px-1.5 py-0.5">
+                                    <option value="110">Compact Box</option>
+                                    <option value="150" selected>Medium Box</option>
+                                    <option value="200">Tall Box</option>
+                                </select>
+                            </div>
+                            <textarea id="input-sketch-prompt" rows="2" oninput="onFieldEdit()" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:outline-none"></textarea>
+                        </div>
+
+                        <div class="border-t border-slate-200 pt-2.5 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <label class="text-[11px] font-semibold text-slate-600">Comparison Table (Optional)</label>
+                                <label class="flex items-center gap-1 text-[11px] text-slate-600 cursor-pointer">
+                                    <input type="checkbox" id="toggle-matrix" checked onchange="onFieldEdit()" class="rounded text-purple-600">
+                                    <span>Include Table</span>
+                                </label>
+                            </div>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <input type="text" id="matrix-col0" oninput="onFieldEdit()" placeholder="Feature" class="px-2 py-1 text-xs bg-white border border-slate-300 rounded">
+                                <input type="text" id="matrix-col1" oninput="onFieldEdit()" placeholder="Concept A" class="px-2 py-1 text-xs bg-white border border-slate-300 rounded">
+                                <input type="text" id="matrix-col2" oninput="onFieldEdit()" placeholder="Concept B" class="px-2 py-1 text-xs bg-white border border-slate-300 rounded">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-500 mb-1">Comparison Rows (one per line)</label>
+                                <textarea id="matrix-rows" rows="3" oninput="onFieldEdit()" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:outline-none"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Optional Section 6: Diagram Labeling & Callout Bank -->
+                    <div id="card-editor-sec6" data-sec="sec6" class="hidden bg-slate-50 border border-teal-200 rounded-xl p-3.5 space-y-2.5">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="moveSection('sec6', -1)" title="Move section up" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-up" class="w-3 h-3"></i></button>
+                                <button onclick="moveSection('sec6', 1)" title="Move section down" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-down" class="w-3 h-3"></i></button>
+                            </div>
+                            <input type="text" id="title-sec6" oninput="onFieldEdit()" value="Diagram Labeling & Callout Bank" class="text-xs font-extrabold uppercase tracking-wider text-teal-700 bg-transparent border-b border-transparent hover:border-teal-300 focus:border-teal-500 focus:outline-none w-full">
+                            <label class="shrink-0 flex items-center gap-1 text-[11px] text-slate-600 cursor-pointer">
+                                <input type="checkbox" id="toggle-wordbank" checked onchange="onFieldEdit()" class="rounded text-teal-600">
+                                <span>Word Bank</span>
+                            </label>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Diagram Instructions</label>
+                            <input type="text" id="input-diagram-prompt" oninput="onFieldEdit()" value="Label each numbered structure/part on the diagram and explain its primary role:" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none">
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-lg p-2.5 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-semibold text-slate-700 flex items-center gap-1">
+                                    <i data-lucide="image" class="w-3.5 h-3.5 text-teal-600"></i> Diagram Image (Optional)
+                                </span>
+                                <div class="flex items-center gap-1.5">
+                                    <label class="cursor-pointer bg-teal-600 hover:bg-teal-500 text-white text-[11px] font-semibold px-2.5 py-1 rounded-md transition flex items-center gap-1">
+                                        <i data-lucide="upload" class="w-3 h-3"></i> Upload Image
+                                        <input type="file" id="input-diagram-image" accept="image/*" onchange="handleDiagramImageUpload(event)" class="hidden">
+                                    </label>
+                                    <button id="btn-clear-diagram-img" onclick="clearDiagramImage()" class="hidden text-[11px] bg-rose-100 hover:bg-rose-200 text-rose-700 font-semibold px-2 py-1 rounded-md transition">
+                                        Remove
+                                    </button>
+                                </div>
+                            </div>
+                            <p id="diagram-img-status" class="text-[10px] text-slate-400">No image uploaded — prints a clean frame for pasting or sketching.</p>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Parts / Labels (comma-separated — auto-shuffled in Word Bank)</label>
+                            <textarea id="input-diagram-labels" rows="2" oninput="onFieldEdit()" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none">Outer Membrane, Inner Membrane (Cristae), Matrix, ATP Synthase, Intermembrane Space</textarea>
+                        </div>
+                    </div>
+
+                    <!-- Optional Section 7: Sequence / Timeline Strip -->
+                    <div id="card-editor-sec7" data-sec="sec7" class="hidden bg-slate-50 border border-cyan-200 rounded-xl p-3.5 space-y-2.5">
+                        <div class="flex items-center gap-1.5">
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="moveSection('sec7', -1)" title="Move section up" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-up" class="w-3 h-3"></i></button>
+                                <button onclick="moveSection('sec7', 1)" title="Move section down" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-down" class="w-3 h-3"></i></button>
+                            </div>
+                            <input type="text" id="title-sec7" oninput="onFieldEdit()" value="Sequence & Process Ordering Strip" class="text-xs font-extrabold uppercase tracking-wider text-cyan-700 bg-transparent border-b border-transparent hover:border-cyan-300 focus:border-cyan-500 focus:outline-none w-full">
+                        </div>
+                        <input type="text" id="instr-sec7" oninput="onFieldEdit()" value="Scrambled Steps / Events (Write letters in correct order below):" class="w-full px-2 py-1 text-[11px] bg-white border border-slate-200 rounded text-slate-600 focus:outline-none">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Steps / Events in CORRECT Order (one per line — auto-scrambled on sheet)</label>
+                            <textarea id="input-sequence-steps" rows="4" oninput="onFieldEdit()" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:outline-none">Stimulus detected by sensory receptor
+Signal transmitted along afferent pathway to control center
+Control center evaluates input against set point
+Effector carries out response to restore homeostasis</textarea>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Causal Justification Prompt</label>
+                            <input type="text" id="input-sequence-why" oninput="onFieldEdit()" value="Explain WHY step 2 is necessary before step 3 can occur:" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Optional Section 8: "Spot the Error" Misconception Clinic -->
+                    <div id="card-editor-sec8" data-sec="sec8" class="hidden bg-slate-50 border border-orange-200 rounded-xl p-3.5 space-y-2.5">
+                        <div class="flex items-center gap-1.5">
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="moveSection('sec8', -1)" title="Move section up" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-up" class="w-3 h-3"></i></button>
+                                <button onclick="moveSection('sec8', 1)" title="Move section down" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-down" class="w-3 h-3"></i></button>
+                            </div>
+                            <input type="text" id="title-sec8" oninput="onFieldEdit()" value="Spot the Error: Misconception Clinic" class="text-xs font-extrabold uppercase tracking-wider text-orange-700 bg-transparent border-b border-transparent hover:border-orange-300 focus:border-orange-500 focus:outline-none w-full">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Flawed Student Claim / Broken Work</label>
+                            <textarea id="input-error-statement" rows="2" oninput="onFieldEdit()" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:outline-none">"Plants perform photosynthesis during the day to make glucose, and only perform cellular respiration at night when there is no sunlight."</textarea>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Student Diagnosis Instructions</label>
+                            <input type="text" id="input-error-prompt" oninput="onFieldEdit()" value="Identify the scientific misconception above, explain why it is incorrect, and rewrite a valid statement:" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Optional Section 9: Data, Graph & Primary Source Decoder -->
+                    <div id="card-editor-sec9" data-sec="sec9" class="hidden bg-slate-50 border border-sky-200 rounded-xl p-3.5 space-y-2.5">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="moveSection('sec9', -1)" title="Move section up" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-up" class="w-3 h-3"></i></button>
+                                <button onclick="moveSection('sec9', 1)" title="Move section down" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-down" class="w-3 h-3"></i></button>
+                            </div>
+                            <input type="text" id="title-sec9" oninput="onFieldEdit()" value="Data, Graph & Primary Source Decoder" class="text-xs font-extrabold uppercase tracking-wider text-sky-700 bg-transparent border-b border-transparent hover:border-sky-300 focus:border-sky-500 focus:outline-none w-full">
+                            <select id="input-decoder-scaffold" onchange="onFieldEdit()" class="shrink-0 text-[11px] bg-white border border-slate-300 rounded px-1.5 py-0.5 font-semibold text-sky-800">
+                                <option value="i2">I² (See / Mean)</option>
+                                <option value="cer">CER (Claim-Ev-Reas)</option>
+                                <option value="hipp">HIPP Sourcing</option>
+                            </select>
+                        </div>
+                        <input type="text" id="instr-sec9" oninput="onFieldEdit()" value="" placeholder="Optional section instructions..." class="w-full px-2 py-1 text-[11px] bg-white border border-slate-200 rounded text-slate-600 focus:outline-none">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Source Text / Data Summary (or leave blank to attach a graph)</label>
+                            <textarea id="input-decoder-source" rows="2" oninput="onFieldEdit()" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:outline-none">Data Summary: Enzyme X shows peak reaction velocity at 37°C and pH 7.4. Above 55°C, reaction rate drops permanently to 0%.</textarea>
+                        </div>
+                    </div>
+
+                    <!-- Optional Section 10: Formula, Rule & Equation Reference Builder -->
+                    <div id="card-editor-sec10" data-sec="sec10" class="hidden bg-slate-50 border border-violet-200 rounded-xl p-3.5 space-y-2.5">
+                        <div class="flex items-center gap-1.5">
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="moveSection('sec10', -1)" title="Move section up" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-up" class="w-3 h-3"></i></button>
+                                <button onclick="moveSection('sec10', 1)" title="Move section down" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-down" class="w-3 h-3"></i></button>
+                            </div>
+                            <input type="text" id="title-sec10" oninput="onFieldEdit()" value="Formula, Rule & Equation Recall Table" class="text-xs font-extrabold uppercase tracking-wider text-violet-700 bg-transparent border-b border-transparent hover:border-violet-300 focus:border-violet-500 focus:outline-none w-full">
+                        </div>
+                        <input type="text" id="instr-sec10" oninput="onFieldEdit()" value="" placeholder="Optional section instructions..." class="w-full px-2 py-1 text-[11px] bg-white border border-slate-200 rounded text-slate-600 focus:outline-none">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Formula / Rule Names (one per line — students fill formula & when to use)</label>
+                            <textarea id="input-formula-list" rows="3" oninput="onFieldEdit()" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-violet-500 focus:outline-none">Water Potential (Ψ)
+Hardy-Weinberg Equilibrium
+Chi-Square Test Statistic (χ²)</textarea>
+                        </div>
+                    </div>
+
+                    <!-- Optional Section 11: Quick-Fire Retrieval Grid -->
+                    <div id="card-editor-sec11" data-sec="sec11" class="hidden bg-slate-50 border border-lime-200 rounded-xl p-3.5 space-y-2.5">
+                        <div class="flex items-center gap-1.5">
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="moveSection('sec11', -1)" title="Move section up" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-up" class="w-3 h-3"></i></button>
+                                <button onclick="moveSection('sec11', 1)" title="Move section down" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-down" class="w-3 h-3"></i></button>
+                            </div>
+                            <input type="text" id="title-sec11" oninput="onFieldEdit()" value="60-Second Quick-Fire Brain Dump Grid" class="text-xs font-extrabold uppercase tracking-wider text-lime-700 bg-transparent border-b border-transparent hover:border-lime-300 focus:border-lime-500 focus:outline-none w-full">
+                        </div>
+                        <input type="text" id="instr-sec11" oninput="onFieldEdit()" value="60 sec per box • Closed notes" class="w-full px-2 py-1 text-[11px] bg-white border border-slate-200 rounded text-slate-600 focus:outline-none">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Grid Box Prompts (comma-separated, 4–6 items)</label>
+                            <textarea id="input-quickfire-items" rows="2" oninput="onFieldEdit()" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-lime-500 focus:outline-none">Competitive Inhibition, Allosteric Regulation, Feedback Inhibition, Denaturation, Activation Energy, Coenzymes</textarea>
+                        </div>
+                    </div>
+
+                    <!-- Section 4: "Break the System" Scenarios -->
+                    <div id="card-editor-sec4" data-sec="sec4" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="moveSection('sec4', -1)" title="Move section up" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-up" class="w-3 h-3"></i></button>
+                                <button onclick="moveSection('sec4', 1)" title="Move section down" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-down" class="w-3 h-3"></i></button>
+                            </div>
+                            <input type="text" id="title-sec4" oninput="onFieldEdit()" value="Application & Transfer Scenarios" class="text-xs font-extrabold uppercase tracking-wider text-amber-700 bg-transparent border-b border-transparent hover:border-amber-300 focus:border-amber-500 focus:outline-none w-full">
+                            <button onclick="addListItem('scenarios')" class="shrink-0 text-xs bg-amber-100 hover:bg-amber-200 text-amber-800 font-semibold px-2 py-0.5 rounded-md flex items-center gap-1">
+                                <i data-lucide="plus" class="w-3 h-3"></i> Add
+                            </button>
+                        </div>
+                        <input type="text" id="instr-sec4" oninput="onFieldEdit()" value="" placeholder="Optional section instructions..." class="w-full px-2 py-1 text-[11px] bg-white border border-slate-200 rounded text-slate-600 focus:outline-none">
+                        <div id="editor-scenarios" class="space-y-2"></div>
+                    </div>
+
+                    <!-- Section 5: Vocabulary Concept Clusters -->
+                    <div id="card-editor-sec5" data-sec="sec5" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+                        <div class="flex items-center justify-between gap-1.5">
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="moveSection('sec5', -1)" title="Move section up" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-up" class="w-3 h-3"></i></button>
+                                <button onclick="moveSection('sec5', 1)" title="Move section down" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-down" class="w-3 h-3"></i></button>
+                            </div>
+                            <input type="text" id="title-sec5" oninput="onFieldEdit()" value="Concept Connection Clusters" class="text-xs font-extrabold uppercase tracking-wider text-rose-700 bg-transparent border-b border-transparent hover:border-rose-300 focus:border-rose-500 focus:outline-none w-full">
+                            <button onclick="addListItem('clusters')" class="shrink-0 text-xs bg-rose-100 hover:bg-rose-200 text-rose-800 font-semibold px-2 py-0.5 rounded-md flex items-center gap-1">
+                                <i data-lucide="plus" class="w-3 h-3"></i> Add
+                            </button>
+                        </div>
+                        <input type="text" id="instr-sec5" oninput="onFieldEdit()" value="Connect all terms in 1–2 sentences" class="w-full px-2 py-1 text-[11px] bg-white border border-slate-200 rounded text-slate-600 focus:outline-none">
+                        <div id="editor-clusters" class="space-y-2"></div>
+                    </div>
+
+                    <!-- Optional Section 12: Study Action Plan & Exit Ticket -->
+                    <div id="card-editor-sec12" data-sec="sec12" class="hidden bg-slate-50 border border-emerald-200 rounded-xl p-3.5 space-y-2.5">
+                        <div class="flex items-center gap-1.5">
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="moveSection('sec12', -1)" title="Move section up" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-up" class="w-3 h-3"></i></button>
+                                <button onclick="moveSection('sec12', 1)" title="Move section down" class="p-1 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="arrow-down" class="w-3 h-3"></i></button>
+                            </div>
+                            <input type="text" id="title-sec12" oninput="onFieldEdit()" value="Metacognitive Study Action Plan" class="text-xs font-extrabold uppercase tracking-wider text-emerald-700 bg-transparent border-b border-transparent hover:border-emerald-300 focus:border-emerald-500 focus:outline-none w-full">
+                        </div>
+                        <input type="text" id="instr-sec12" oninput="onFieldEdit()" value="" placeholder="Optional section instructions..." class="w-full px-2 py-1 text-[11px] bg-white border border-slate-200 rounded text-slate-600 focus:outline-none">
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- TAB 2: TEACHER & APP GUIDE -->
+            <div id="sidebar-panel-guide" class="hidden flex-1 overflow-y-auto p-4 space-y-4 text-xs text-slate-700 leading-relaxed">
+                <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3.5 space-y-1.5">
+                    <h2 class="font-extrabold text-indigo-950 text-sm flex items-center gap-1.5">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i>
+                        How to Design an Evidence-Based Study Guide
+                    </h2>
+                    <p class="text-indigo-900">
+                        Cognitive science shows that traditional study guides (lists of definitions to copy) create an <strong>"illusion of competence."</strong> Instead, use this builder to create a <strong>closed-note diagnostic tool</strong> that forces active retrieval before students look at their notes.
+                    </p>
+                </div>
+
+                <!-- Part A: Pedagogical Design (Only Active Modules Shown) -->
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between border-b border-slate-200 pb-1">
+                        <h3 class="font-extrabold uppercase tracking-wider text-[11px] text-slate-500">
+                            Part 1: Active Modules Guide (Pedagogy)
+                        </h3>
+                        <span class="text-[10px] text-indigo-600 font-semibold">Showing active sections only</span>
+                    </div>
+
+                    <div id="guide-doc-sec1" class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
+                        <div class="font-bold text-emerald-800">Topic Triage ("I Can" Self-Check)</div>
+                        <p><strong>What to write:</strong> 3–5 specific performance statements starting with <em>"I can..."</em> (avoid vague topics like <em>"Know Chapter 4"</em>).</p>
+                        <p class="text-slate-500"><strong>Why it works:</strong> Students rate their confidence (1–3) <em>before</em> opening notes, directing study time to real weak spots.</p>
+                    </div>
+
+                    <div id="guide-doc-sec2" class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
+                        <div class="font-bold text-blue-800">Core Concept & Process Prompts</div>
+                        <p><strong>What to write:</strong> "How" and "Why" questions rather than "What is..." definitions. For <strong>Regular</strong> courses, include a sentence starter; for <strong>Advanced/AP</strong>, leave open-ended.</p>
+                        <p class="text-slate-500"><strong>Why it works:</strong> Elaborative interrogation forces students to reconstruct cause-and-effect chains from memory.</p>
+                    </div>
+
+                    <div id="guide-doc-sec3" class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
+                        <div class="font-bold text-purple-800">Sketchpad & Comparison Matrix (Dual Coding)</div>
+                        <p><strong>What to write:</strong> Ask students to sketch a process, graph, timeline, or storyboard from memory—or contrast two easily confused concepts across 3–4 criteria.</p>
+                        <p class="text-slate-500"><strong>Why it works:</strong> Combining spatial visuals with verbal labels doubles memory retrieval pathways.</p>
+                    </div>
+
+                    <div id="guide-doc-sec6" class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
+                        <div class="font-bold text-teal-800">Diagram Labeling & Callout Bank</div>
+                        <p><strong>What to write:</strong> List 4–8 parts/structures and optionally upload a diagram image. The app generates numbered callout rows (plus an optional shuffled word bank) next to your uploaded diagram or blank sketch frame.</p>
+                    </div>
+
+                    <div id="guide-doc-sec7" class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
+                        <div class="font-bold text-cyan-800">Sequence / Timeline Strip</div>
+                        <p><strong>What to write:</strong> Enter steps or events in their <strong>correct order</strong>. The app automatically scrambles them into a top bank and prompts students to order them and justify why one step leads to the next.</p>
+                    </div>
+
+                    <div id="guide-doc-sec8" class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
+                        <div class="font-bold text-orange-800">"Spot the Error" Misconception Clinic</div>
+                        <p><strong>What to write:</strong> Provide a realistic, flawed student response or broken equation. Students diagnose the exact mistake, explain why it is wrong, and write the corrected version.</p>
+                    </div>
+
+                    <div id="guide-doc-sec9" class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
+                        <div class="font-bold text-sky-800">Data, Graph & Primary Source Decoder</div>
+                        <p><strong>What to write:</strong> Paste a source quote/data summary (or leave blank to attach a graph) and pick an analytical scaffold (<strong>I²</strong>, <strong>CER</strong>, or <strong>HIPP</strong>) to guide evidence-based interpretation.</p>
+                    </div>
+
+                    <div id="guide-doc-sec10" class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
+                        <div class="font-bold text-violet-800">Formula, Rule & Equation Builder</div>
+                        <p><strong>What to write:</strong> List key formulas, laws, or grammar rules by name. Students recall the formula from memory and specify when to apply it along with units or conditions.</p>
+                    </div>
+
+                    <div id="guide-doc-sec11" class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
+                        <div class="font-bold text-lime-800">Quick-Fire Retrieval Grid</div>
+                        <p><strong>What to write:</strong> Add 4–6 high-yield terms, dates, or structures. Students do rapid 60-second closed-note brain dumps inside each mini-box before checking notes.</p>
+                    </div>
+
+                    <div id="guide-doc-sec4" class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
+                        <div class="font-bold text-amber-800">"Break the System" / Transfer Scenarios</div>
+                        <p><strong>What to write:</strong> Give a realistic problem, broken system, or counterfactual ("What if...?") and ask students to predict outcomes and justify their reasoning.</p>
+                        <p class="text-slate-500"><strong>Why it works:</strong> Prepares students for quiz questions that test application rather than memorization.</p>
+                    </div>
+
+                    <div id="guide-doc-sec5" class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
+                        <div class="font-bold text-rose-800">Vocabulary Concept Clusters</div>
+                        <p><strong>What to write:</strong> Group 3–4 related terms separated by commas (e.g., <em>supply, scarcity, price, demand</em>). Students must connect all of them in a single meaningful sentence.</p>
+                    </div>
+
+                    <div id="guide-doc-sec12" class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-1">
+                        <div class="font-bold text-emerald-800">Study Action Plan & Exit Ticket</div>
+                        <p><strong>What it does:</strong> Prompts students to review their Pen 2 corrections, identify their #1 "Red Zone" topic, and commit to a specific practice task before the quiz.</p>
+                    </div>
+                </div>
+
+                <!-- Part B: Technical App Controls -->
+                <div class="space-y-2">
+                    <h3 class="font-extrabold uppercase tracking-wider text-[11px] text-slate-500 border-b border-slate-200 pb-1">
+                        Part 2: How to Use the App Controls
+                    </h3>
+                    <ul class="space-y-2 list-disc pl-4 text-slate-600">
+                        <li><strong>New / Save / Load:</strong> Start fresh with a blank study guide, download your guide as a reusable <code>.json</code> file, or reload an existing guide anytime.</li>
+                        <li><strong>Undo & Redo (Ctrl+Z / Ctrl+Y):</strong> Step backward or forward through any text edit, section reorder, toggle, or clear action.</li>
+                        <li><strong>Quick Reset Buttons:</strong> Use <em>Clear Entries</em> to strip out preset prompts while keeping section instructions, <em>Clear Instructions</em> to remove guidance notes, or <em>Clear Both</em>.</li>
+                        <li><strong>Move Sections (▲ / ▼):</strong> Reorder any section card in the builder; the printable worksheet immediately re-numbers and reflows.</li>
+                        <li><strong>Active Sections Bar:</strong> Click any pill to include or exclude sections.</li>
+                        <li><strong>1 Col vs. 2 Cols & Keep Together:</strong> Switch column density and keep sections from splitting across the Page 1 / Page 2 break.</li>
+                    </ul>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Right Canvas: Live Print-Ready Paper Preview -->
+        <main id="preview-viewport" class="flex-1 bg-slate-200/80 overflow-auto flex flex-col items-center p-4 sm:p-6 relative">
+            
+            <!-- Live Status Pill Bar -->
+            <div id="canvas-toolbar" class="mb-3 flex flex-wrap items-center justify-center gap-2 bg-white/95 backdrop-blur px-3.5 py-1.5 rounded-full shadow-sm border border-slate-300 text-xs text-slate-600 shrink-0">
+                <span class="flex items-center gap-1.5 font-semibold text-slate-800">
+                    <i data-lucide="file-check-2" class="w-3.5 h-3.5 text-emerald-600"></i>
+                    Live US Letter Canvas (8.5" × 11")
+                </span>
+                <span class="text-slate-300">|</span>
+                <span id="page-count-badge" class="font-semibold text-indigo-600">Fits on 1 Page</span>
+                <span class="text-slate-300">|</span>
+                <span id="scale-badge" class="font-mono text-[11px] bg-slate-100 px-2 py-0.5 rounded text-slate-700">Auto-Scale: 100%</span>
+                <span id="page-guard-badge" class="font-mono text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded">Page-Split Guard: ON</span>
+            </div>
+
+            <!-- Paper Wrapper (adjusts bounding height after CSS transform scaling) -->
+            <div id="paper-wrapper" class="flex justify-center">
+                <!-- Actual Printable Sheet -->
+                <div id="paper-sheet" class="paper-sheet rounded-sm text-slate-900 keep-together-active">
+                    
+                    <!-- Dashed Visual Page Break Indicator at 11 inches -->
+                    <div id="page-break-line" class="page-break-marker">
+                        <span class="bg-slate-100 text-slate-500 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border border-slate-300">▲ End of Page 1</span>
+                        <span class="bg-slate-100 text-slate-500 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border border-slate-300">▼ Start of Page 2</span>
+                    </div>
+
+                    <!-- Inner Scalable Content Container -->
+                    <div id="paper-content" class="p-8">
+                        <!-- Dynamically Rendered Study Guide Content -->
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const DEFAULT_SECTION_ORDER = ['sec1', 'sec2', 'sec3', 'sec6', 'sec7', 'sec8', 'sec9', 'sec10', 'sec11', 'sec4', 'sec5', 'sec12'];
+
+        // --- APPLICATION STATE ---
+        const state = {
+            subject: 'science',
+            level: 'regular',
+            font: "'Inter', sans-serif",
+            columns: 1,
+            maxPages: 2,
+            keepTogether: true,
+            sectionOrder: [...DEFAULT_SECTION_ORDER],
+            diagramImageDataUrl: null,
+            objectives: [],
+            prompts: [],
+            scenarios: [],
+            clusters: []
+        };
+
+        // --- UNDO / REDO HISTORY STACK ---
+        const historyStack = [];
+        let historyIndex = -1;
+        let isRestoringSnapshot = false;
+        let editDebounceTimer = null;
+
+        function captureSnapshot() {
+            const enabled = {};
+            const titles = {};
+            const instructions = {};
+            DEFAULT_SECTION_ORDER.forEach(secId => {
+                const cb = document.getElementById(`enable-${secId}`);
+                const tEl = document.getElementById(`title-${secId}`);
+                const iEl = document.getElementById(`instr-${secId}`);
+                if (cb) enabled[secId] = cb.checked;
+                if (tEl) titles[secId] = tEl.value;
+                if (iEl) instructions[secId] = iEl.value;
+            });
+
+            return {
+                subject: state.subject,
+                level: state.level,
+                font: state.font,
+                columns: state.columns,
+                maxPages: state.maxPages,
+                keepTogether: state.keepTogether,
+                sectionOrder: [...state.sectionOrder],
+                diagramImageDataUrl: state.diagramImageDataUrl,
+                objectives: [...state.objectives],
+                prompts: state.prompts.map(p => ({ ...p })),
+                scenarios: [...state.scenarios],
+                clusters: [...state.clusters],
+                fields: {
+                    title: document.getElementById('input-title').value,
+                    subtitle: document.getElementById('input-subtitle').value,
+                    twoPen: document.getElementById('toggle-two-pen').checked,
+                    sketchPrompt: document.getElementById('input-sketch-prompt').value,
+                    sketchHeight: document.getElementById('sketch-height').value,
+                    includeMatrix: document.getElementById('toggle-matrix').checked,
+                    matrixCol0: document.getElementById('matrix-col0').value,
+                    matrixCol1: document.getElementById('matrix-col1').value,
+                    matrixCol2: document.getElementById('matrix-col2').value,
+                    matrixRows: document.getElementById('matrix-rows').value,
+                    diagramPrompt: document.getElementById('input-diagram-prompt').value,
+                    showWordBank: document.getElementById('toggle-wordbank').checked,
+                    diagramLabels: document.getElementById('input-diagram-labels').value,
+                    sequenceSteps: document.getElementById('input-sequence-steps').value,
+                    sequenceWhy: document.getElementById('input-sequence-why').value,
+                    errorStatement: document.getElementById('input-error-statement').value,
+                    errorPrompt: document.getElementById('input-error-prompt').value,
+                    decoderScaffold: document.getElementById('input-decoder-scaffold').value,
+                    decoderSource: document.getElementById('input-decoder-source').value,
+                    formulaList: document.getElementById('input-formula-list').value,
+                    quickfireItems: document.getElementById('input-quickfire-items').value
+                },
+                enabled,
+                titles,
+                instructions
+            };
+        }
+
+        function recordHistory(immediate = true) {
+            if (isRestoringSnapshot) return;
+            const commit = () => {
+                const snap = JSON.stringify(captureSnapshot());
+                if (historyIndex >= 0 && historyStack[historyIndex] === snap) return;
+                historyStack.splice(historyIndex + 1);
+                historyStack.push(snap);
+                if (historyStack.length > 50) historyStack.shift();
+                historyIndex = historyStack.length - 1;
+                updateUndoRedoButtons();
+            };
+
+            if (immediate) {
+                clearTimeout(editDebounceTimer);
+                commit();
+            } else {
+                clearTimeout(editDebounceTimer);
+                editDebounceTimer = setTimeout(commit, 350);
+            }
+        }
+
+        function updateUndoRedoButtons() {
+            const undoBtn = document.getElementById('btn-undo');
+            const redoBtn = document.getElementById('btn-redo');
+            if (undoBtn) undoBtn.disabled = historyIndex <= 0;
+            if (redoBtn) redoBtn.disabled = historyIndex >= historyStack.length - 1;
+        }
+
+        function undo() {
+            if (historyIndex <= 0) return;
+            historyIndex--;
+            applySnapshot(JSON.parse(historyStack[historyIndex]));
+            updateUndoRedoButtons();
+        }
+
+        function redo() {
+            if (historyIndex >= historyStack.length - 1) return;
+            historyIndex++;
+            applySnapshot(JSON.parse(historyStack[historyIndex]));
+            updateUndoRedoButtons();
+        }
+
+        function applySnapshot(snap) {
+            isRestoringSnapshot = true;
+            try {
+                state.subject = snap.subject || 'science';
+                state.level = snap.level || 'regular';
+                state.font = snap.font || "'Inter', sans-serif";
+                state.columns = snap.columns || 1;
+                state.maxPages = snap.maxPages || 2;
+                state.keepTogether = snap.keepTogether !== undefined ? snap.keepTogether : true;
+                state.sectionOrder = Array.isArray(snap.sectionOrder) ? [...snap.sectionOrder] : [...DEFAULT_SECTION_ORDER];
+                state.diagramImageDataUrl = snap.diagramImageDataUrl || null;
+                state.objectives = [...(snap.objectives || [])];
+                state.prompts = (snap.prompts || []).map(p => ({ ...p }));
+                state.scenarios = [...(snap.scenarios || [])];
+                state.clusters = [...(snap.clusters || [])];
+
+                const subjEl = document.getElementById('preset-subject');
+                if (subjEl) subjEl.value = state.subject;
+
+                const fontEl = document.getElementById('select-font');
+                if (fontEl) fontEl.value = state.font;
+                document.getElementById('paper-sheet').style.setProperty('--sheet-font', state.font);
+
+                // Sync level buttons
+                document.getElementById('btn-lvl-regular').className = state.level === 'regular'
+                    ? 'px-2 py-1 rounded-md text-xs font-semibold transition bg-emerald-600 text-white'
+                    : 'px-2 py-1 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white';
+                document.getElementById('btn-lvl-advanced').className = state.level === 'advanced'
+                    ? 'px-2 py-1 rounded-md text-xs font-semibold transition bg-emerald-600 text-white'
+                    : 'px-2 py-1 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white';
+
+                // Sync column & page buttons
+                document.getElementById('btn-col-1').className = state.columns === 1
+                    ? 'flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold transition bg-indigo-600 text-white'
+                    : 'flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white';
+                document.getElementById('btn-col-2').className = state.columns === 2
+                    ? 'flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold transition bg-indigo-600 text-white'
+                    : 'flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white';
+                document.getElementById('btn-pages-1').className = state.maxPages === 1
+                    ? 'px-2 py-1 rounded-md text-xs font-semibold transition bg-indigo-600 text-white'
+                    : 'px-2 py-1 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white';
+                document.getElementById('btn-pages-2').className = state.maxPages === 2
+                    ? 'px-2 py-1 rounded-md text-xs font-semibold transition bg-indigo-600 text-white'
+                    : 'px-2 py-1 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white';
+                document.getElementById('page-break-line').style.display = state.maxPages === 2 ? 'flex' : 'none';
+
+                // Sync Keep Together UI
+                const ktBtn = document.getElementById('btn-keep-together');
+                const ktText = document.getElementById('keep-together-status');
+                const guardBadge = document.getElementById('page-guard-badge');
+                const sheet = document.getElementById('paper-sheet');
+                if (state.keepTogether) {
+                    ktBtn.className = 'flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/40 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition';
+                    ktText.textContent = 'ON';
+                    guardBadge.className = 'font-mono text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded';
+                    guardBadge.textContent = 'Page-Split Guard: ON';
+                    sheet.classList.add('keep-together-active');
+                } else {
+                    ktBtn.className = 'flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition';
+                    ktText.textContent = 'OFF';
+                    guardBadge.className = 'font-mono text-[11px] bg-slate-100 text-slate-500 border border-slate-200 px-2 py-0.5 rounded';
+                    guardBadge.textContent = 'Page-Split Guard: OFF';
+                    sheet.classList.remove('keep-together-active');
+                }
+
+                // Diagram image status
+                if (state.diagramImageDataUrl) {
+                    document.getElementById('btn-clear-diagram-img').classList.remove('hidden');
+                    document.getElementById('diagram-img-status').textContent = 'Diagram image loaded.';
+                } else {
+                    document.getElementById('btn-clear-diagram-img').classList.add('hidden');
+                    document.getElementById('diagram-img-status').textContent = 'No image uploaded — prints a clean frame for pasting or sketching.';
+                }
+
+                // Restore fields
+                const f = snap.fields || {};
+                document.getElementById('input-title').value = f.title || '';
+                document.getElementById('input-subtitle').value = f.subtitle || '';
+                document.getElementById('toggle-two-pen').checked = f.twoPen !== undefined ? f.twoPen : true;
+                document.getElementById('input-sketch-prompt').value = f.sketchPrompt || '';
+                document.getElementById('sketch-height').value = f.sketchHeight || '150';
+                document.getElementById('toggle-matrix').checked = f.includeMatrix !== undefined ? f.includeMatrix : true;
+                document.getElementById('matrix-col0').value = f.matrixCol0 || '';
+                document.getElementById('matrix-col1').value = f.matrixCol1 || '';
+                document.getElementById('matrix-col2').value = f.matrixCol2 || '';
+                document.getElementById('matrix-rows').value = f.matrixRows || '';
+                document.getElementById('input-diagram-prompt').value = f.diagramPrompt || '';
+                document.getElementById('toggle-wordbank').checked = f.showWordBank !== undefined ? f.showWordBank : true;
+                document.getElementById('input-diagram-labels').value = f.diagramLabels || '';
+                document.getElementById('input-sequence-steps').value = f.sequenceSteps || '';
+                document.getElementById('input-sequence-why').value = f.sequenceWhy || '';
+                document.getElementById('input-error-statement').value = f.errorStatement || '';
+                document.getElementById('input-error-prompt').value = f.errorPrompt || '';
+                document.getElementById('input-decoder-scaffold').value = f.decoderScaffold || 'i2';
+                document.getElementById('input-decoder-source').value = f.decoderSource || '';
+                document.getElementById('input-formula-list').value = f.formulaList || '';
+                document.getElementById('input-quickfire-items').value = f.quickfireItems || '';
+
+                DEFAULT_SECTION_ORDER.forEach(secId => {
+                    const tEl = document.getElementById(`title-${secId}`);
+                    const iEl = document.getElementById(`instr-${secId}`);
+                    if (tEl && snap.titles && snap.titles[secId] !== undefined) tEl.value = snap.titles[secId];
+                    if (iEl && snap.instructions && snap.instructions[secId] !== undefined) iEl.value = snap.instructions[secId];
+                });
+
+                applyEnabledSections(snap.enabled);
+                syncSidebarCardOrder();
+                renderSidebarEditors();
+                renderPreview();
+            } finally {
+                isRestoringSnapshot = false;
+            }
+        }
+
+        function onFieldEdit() {
+            renderPreview();
+            recordHistory(false);
+        }
+
+        // --- NEW / SAVE / LOAD FEATURES ---
+        function createNewGuide() {
+            document.getElementById('input-title').value = 'New Study Guide';
+            document.getElementById('input-subtitle').value = 'Unit / Quiz Date';
+            document.getElementById('toggle-two-pen').checked = true;
+
+            state.sectionOrder = [...DEFAULT_SECTION_ORDER];
+            state.diagramImageDataUrl = null;
+            document.getElementById('btn-clear-diagram-img').classList.add('hidden');
+            document.getElementById('diagram-img-status').textContent = 'No image uploaded — prints a clean frame for pasting or sketching.';
+
+            state.objectives = ['I can...'];
+            state.prompts = [{ q: '', starter: '' }];
+            state.scenarios = [''];
+            state.clusters = [''];
+
+            document.getElementById('input-sketch-prompt').value = 'Sketch and label the key concept or process below:';
+            document.getElementById('toggle-matrix').checked = true;
+            document.getElementById('matrix-col0').value = 'Feature';
+            document.getElementById('matrix-col1').value = 'Concept A';
+            document.getElementById('matrix-col2').value = 'Concept B';
+            document.getElementById('matrix-rows').value = 'Key characteristic\nExample';
+
+            document.getElementById('input-diagram-prompt').value = 'Label each numbered part on the diagram:';
+            document.getElementById('input-diagram-labels').value = 'Part 1, Part 2, Part 3, Part 4';
+            document.getElementById('input-sequence-steps').value = 'Step 1\nStep 2\nStep 3';
+            document.getElementById('input-sequence-why').value = 'Explain why this sequence occurs in this order:';
+            document.getElementById('input-error-statement').value = '';
+            document.getElementById('input-error-prompt').value = 'Identify the mistake above, explain why it is wrong, and fix it:';
+            document.getElementById('input-decoder-source').value = '';
+            document.getElementById('input-formula-list').value = 'Formula / Rule 1\nFormula / Rule 2';
+            document.getElementById('input-quickfire-items').value = 'Term 1, Term 2, Term 3, Term 4';
+
+            applyEnabledSections({
+                sec1: true,
+                sec2: true,
+                sec3: true,
+                sec4: true,
+                sec5: true
+            });
+            syncSidebarCardOrder();
+            renderSidebarEditors();
+            renderPreview();
+            recordHistory(true);
+        }
+
+        function saveGuideToFile() {
+            const snap = captureSnapshot();
+            const rawTitle = (snap.fields.title || 'study-guide').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+            const blob = new Blob([JSON.stringify(snap, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${rawTitle || 'study-guide'}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function loadGuideFromFile(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    applySnapshot(parsed);
+                    recordHistory(true);
+                } catch (err) {
+                    console.error('Invalid study guide JSON file', err);
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // --- QUICK CLEAR BUTTONS ---
+        function clearEntries() {
+            state.objectives = [''];
+            state.prompts = [{ q: '', starter: '' }];
+            state.scenarios = [''];
+            state.clusters = [''];
+            document.getElementById('matrix-rows').value = '';
+            document.getElementById('input-diagram-labels').value = '';
+            document.getElementById('input-sequence-steps').value = '';
+            document.getElementById('input-error-statement').value = '';
+            document.getElementById('input-decoder-source').value = '';
+            document.getElementById('input-formula-list').value = '';
+            document.getElementById('input-quickfire-items').value = '';
+            clearDiagramImage(true);
+            renderSidebarEditors();
+            renderPreview();
+            recordHistory(true);
+        }
+
+        function clearInstructions() {
+            DEFAULT_SECTION_ORDER.forEach(secId => {
+                const iEl = document.getElementById(`instr-${secId}`);
+                if (iEl) iEl.value = '';
+            });
+            document.getElementById('input-sketch-prompt').value = '';
+            document.getElementById('input-diagram-prompt').value = '';
+            document.getElementById('input-sequence-why').value = '';
+            document.getElementById('input-error-prompt').value = '';
+            state.prompts = state.prompts.map(p => ({ ...p, starter: '' }));
+            renderSidebarEditors();
+            renderPreview();
+            recordHistory(true);
+        }
+
+        function setSheetFont(fontFamily) {
+            state.font = fontFamily;
+            const sheet = document.getElementById('paper-sheet');
+            if (sheet) {
+                sheet.style.setProperty('--sheet-font', fontFamily);
+            }
+            applyPageBreakProtection();
+            applyAutoScale();
+            recordHistory(true);
+        }
+
+        function setColumns(cols) {
+            state.columns = cols;
+            document.getElementById('btn-col-1').className = cols === 1
+                ? 'flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold transition bg-indigo-600 text-white'
+                : 'flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white';
+            document.getElementById('btn-col-2').className = cols === 2
+                ? 'flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold transition bg-indigo-600 text-white'
+                : 'flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white';
+            renderPreview();
+            recordHistory(true);
+        }
+
+        function setMaxPages(pages) {
+            state.maxPages = pages;
+            document.getElementById('btn-pages-1').className = pages === 1
+                ? 'px-2 py-1 rounded-md text-xs font-semibold transition bg-indigo-600 text-white'
+                : 'px-2 py-1 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white';
+            document.getElementById('btn-pages-2').className = pages === 2
+                ? 'px-2 py-1 rounded-md text-xs font-semibold transition bg-indigo-600 text-white'
+                : 'px-2 py-1 rounded-md text-xs font-semibold transition text-slate-300 hover:text-white';
+            
+            document.getElementById('page-break-line').style.display = pages === 2 ? 'flex' : 'none';
+            applyAutoScale();
+            recordHistory(true);
+        }
+
+        function toggleKeepTogether() {
+            state.keepTogether = !state.keepTogether;
+            const btn = document.getElementById('btn-keep-together');
+            const statusText = document.getElementById('keep-together-status');
+            const guardBadge = document.getElementById('page-guard-badge');
+            const sheet = document.getElementById('paper-sheet');
+
+            if (state.keepTogether) {
+                btn.className = 'flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-emerald-500/40 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition';
+                statusText.textContent = 'ON';
+                guardBadge.className = 'font-mono text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded';
+                guardBadge.textContent = 'Page-Split Guard: ON';
+                sheet.classList.add('keep-together-active');
+            } else {
+                btn.className = 'flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-400 border border-slate-700 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition';
+                statusText.textContent = 'OFF';
+                guardBadge.className = 'font-mono text-[11px] bg-slate-100 text-slate-500 border border-slate-200 px-2 py-0.5 rounded';
+                guardBadge.textContent = 'Page-Split Guard: OFF';
+                sheet.classList.remove('keep-together-active');
+            }
+            renderPreview();
+            recordHistory(true);
+        }
+
+        // --- SIDEBAR DYNAMIC LIST EDITORS ---
+        function renderSidebarEditors() {
+            // 1. Objectives
+            const objContainer = document.getElementById('editor-objectives');
+            objContainer.innerHTML = state.objectives.map((item, idx) => `
+                <div class="flex items-center gap-1.5">
+                    <input type="text" value="${escapeHtml(item)}" oninput="updateItem('objectives', ${idx}, this.value)"
+                        class="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    <button onclick="removeItem('objectives', ${idx})" class="p-1.5 text-slate-400 hover:text-rose-600 rounded">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            `).join('');
+
+            // 2. Prompts
+            const promptContainer = document.getElementById('editor-prompts');
+            promptContainer.innerHTML = state.prompts.map((item, idx) => `
+                <div class="bg-white p-2.5 rounded-lg border border-slate-200 space-y-1.5">
+                    <div class="flex items-start gap-1.5">
+                        <textarea rows="2" oninput="updatePromptField(${idx}, 'q', this.value)" placeholder="How/Why question..."
+                            class="flex-1 px-2 py-1 text-xs border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none">${escapeHtml(item.q)}</textarea>
+                        <button onclick="removeItem('prompts', ${idx})" class="p-1 text-slate-400 hover:text-rose-600 rounded">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                    <input type="text" value="${escapeHtml(item.starter || '')}" oninput="updatePromptField(${idx}, 'starter', this.value)"
+                        placeholder="Optional sentence starter (great for Regular level)..."
+                        class="w-full px-2 py-1 text-[11px] bg-slate-50 border border-slate-200 rounded text-slate-600 focus:outline-none">
+                </div>
+            `).join('');
+
+            // 4. Scenarios
+            const scenContainer = document.getElementById('editor-scenarios');
+            scenContainer.innerHTML = state.scenarios.map((item, idx) => `
+                <div class="flex items-start gap-1.5">
+                    <textarea rows="2" oninput="updateItem('scenarios', ${idx}, this.value)"
+                        class="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:outline-none">${escapeHtml(item)}</textarea>
+                    <button onclick="removeItem('scenarios', ${idx})" class="p-1.5 text-slate-400 hover:text-rose-600 rounded">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            `).join('');
+
+            // 5. Clusters
+            const clustContainer = document.getElementById('editor-clusters');
+            clustContainer.innerHTML = state.clusters.map((item, idx) => `
+                <div class="flex items-center gap-1.5">
+                    <input type="text" value="${escapeHtml(item)}" oninput="updateItem('clusters', ${idx}, this.value)"
+                        class="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-rose-500 focus:outline-none">
+                    <button onclick="removeItem('clusters', ${idx})" class="p-1.5 text-slate-400 hover:text-rose-600 rounded">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        function addListItem(listName) {
+            if (listName === 'objectives') state.objectives.push('I can explain...');
+            if (listName === 'prompts') state.prompts.push({ q: 'Explain how/why...', starter: '' });
+            if (listName === 'scenarios') state.scenarios.push('What happens if...? Predict the outcome and justify.');
+            if (listName === 'clusters') state.clusters.push('term 1, term 2, term 3');
+            renderSidebarEditors();
+            renderPreview();
+            recordHistory(true);
+        }
+
+        function removeItem(listName, index) {
+            state[listName].splice(index, 1);
+            renderSidebarEditors();
+            renderPreview();
+            recordHistory(true);
+        }
+
+        function updateItem(listName, index, value) {
+            state[listName][index] = value;
+            renderPreview();
+            recordHistory(false);
+        }
+
+        function updatePromptField(index, field, value) {
+            state.prompts[index][field] = value;
+            renderPreview();
+            recordHistory(false);
+        }
+
+        // Helper to strip manual leading "1. " when dynamically numbering enabled sections
+        function formatSectionHeading(rawTitle, dynamicNumber) {
+            const cleaned = (rawTitle || '').replace(/^\d+\.\s*/, '');
+            return `${dynamicNumber}. ${cleaned}`;
+        }
+
+        // Deterministic shuffle so word bank / sequence strip scrambles consistently without jittering
+        function deterministicShuffle(arr) {
+            const copy = [...arr];
+            if (copy.length <= 1) return copy;
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = (i * 7 + 3) % (i + 1);
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            if (copy.every((val, idx) => val === arr[idx])) {
+                copy.push(copy.shift());
+            }
+            return copy;
+        }
+
+        // --- LIVE PRINTABLE SHEET RENDERER ---
+        function renderPreview() {
+            const subtitle = document.getElementById('input-subtitle').value;
+            const title = document.getElementById('input-title').value;
+            const showTwoPen = document.getElementById('toggle-two-pen').checked;
+
+            const isTwoCol = state.columns === 2;
+            const gridClass = isTwoCol ? 'grid grid-cols-2 gap-4 items-start' : 'space-y-4';
+
+            // Build each enabled section in user-defined sectionOrder with automatic sequential numbering
+            let secCounter = 1;
+            const orderedRenderedBlocks = [];
+
+            state.sectionOrder.forEach(secId => {
+                const cb = document.getElementById(`enable-${secId}`);
+                if (!cb || !cb.checked) return;
+
+                const rawTitle = document.getElementById(`title-${secId}`)?.value || '';
+                const instrText = (document.getElementById(`instr-${secId}`)?.value || '').trim();
+                const heading = formatSectionHeading(rawTitle, secCounter++);
+
+                if (secId === 'sec1') {
+                    orderedRenderedBlocks.push(`
+                        <section class="study-section border border-slate-300 rounded-xl p-3 bg-white">
+                            <div class="flex items-center justify-between border-b border-slate-200 pb-1.5 mb-2 gap-2">
+                                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
+                                ${instrText ? `<span class="text-[10px] font-semibold text-slate-500 shrink-0">${escapeHtml(instrText)}</span>` : ''}
+                            </div>
+                            <div class="space-y-1.5">
+                                ${state.objectives.map(obj => `
+                                    <div class="flex items-center justify-between gap-3 text-xs py-1 border-b border-dotted border-slate-200 last:border-none">
+                                        <span class="text-slate-800 leading-snug">• ${escapeHtml(obj)}</span>
+                                        <div class="flex items-center gap-1 shrink-0 font-mono text-[10px] font-bold text-slate-600">
+                                            <span class="w-5 h-5 rounded border border-slate-400 flex items-center justify-center">1</span>
+                                            <span class="w-5 h-5 rounded border border-slate-400 flex items-center justify-center">2</span>
+                                            <span class="w-5 h-5 rounded border border-slate-400 flex items-center justify-center">3</span>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </section>
+                    `);
+                } else if (secId === 'sec2') {
+                    orderedRenderedBlocks.push(`
+                        <section class="study-section border border-slate-300 rounded-xl p-3 bg-white">
+                            <div class="flex items-center justify-between border-b border-slate-200 pb-1.5 mb-2.5 gap-2">
+                                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
+                                ${instrText ? `<span class="text-[10px] font-semibold text-slate-500 shrink-0">${escapeHtml(instrText)}</span>` : ''}
+                            </div>
+                            <div class="space-y-3">
+                                ${state.prompts.map((p, idx) => `
+                                    <div class="space-y-1">
+                                        <p class="text-xs font-semibold text-slate-800 leading-snug">${idx + 1}. ${escapeHtml(p.q)}</p>
+                                        <div class="border border-slate-300 rounded-lg bg-slate-50/40 p-2 min-h-[64px] flex flex-col justify-between">
+                                            ${p.starter ? `<p class="text-[11px] italic text-slate-500">${escapeHtml(p.starter)}</p>` : ''}
+                                            <div class="space-y-3 pt-1">
+                                                <div class="border-b border-slate-200"></div>
+                                                <div class="border-b border-slate-200"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </section>
+                    `);
+                } else if (secId === 'sec3') {
+                    const sketchPrompt = document.getElementById('input-sketch-prompt').value;
+                    const sketchHeight = document.getElementById('sketch-height').value;
+                    const includeMatrix = document.getElementById('toggle-matrix').checked;
+                    const col0 = document.getElementById('matrix-col0').value;
+                    const col1 = document.getElementById('matrix-col1').value;
+                    const col2 = document.getElementById('matrix-col2').value;
+                    const rows = document.getElementById('matrix-rows').value.split('\n').filter(r => r.trim() !== '');
+
+                    orderedRenderedBlocks.push(`
+                        <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2.5">
+                            <div class="border-b border-slate-200 pb-1.5">
+                                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
+                            </div>
+                            <div>
+                                ${sketchPrompt.trim() ? `<p class="text-xs font-semibold text-slate-800 mb-1.5">${escapeHtml(sketchPrompt)}</p>` : ''}
+                                <div style="height: ${sketchHeight}px" class="w-full border-2 border-dashed border-slate-300 rounded-lg bg-slate-50/30 p-2 flex items-end justify-end">
+                                    <span class="text-[10px] text-slate-400 font-medium">Label all parts, arrows & relationships</span>
+                                </div>
+                            </div>
+                            ${includeMatrix ? `
+                                <div class="pt-1">
+                                    <table class="w-full border-collapse text-xs">
+                                        <thead>
+                                            <tr class="bg-slate-100 text-slate-800 font-bold">
+                                                <th class="border border-slate-300 px-2 py-1 text-left w-1/4">${escapeHtml(col0)}</th>
+                                                <th class="border border-slate-300 px-2 py-1 text-left w-[37.5%]">${escapeHtml(col1)}</th>
+                                                <th class="border border-slate-300 px-2 py-1 text-left w-[37.5%]">${escapeHtml(col2)}</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            ${rows.map(r => `
+                                                <tr>
+                                                    <td class="border border-slate-300 px-2 py-2 font-semibold text-slate-700 bg-slate-50/50">${escapeHtml(r)}</td>
+                                                    <td class="border border-slate-300 px-2 py-3"></td>
+                                                    <td class="border border-slate-300 px-2 py-3"></td>
+                                                </tr>
+                                            `).join('')}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ` : ''}
+                        </section>
+                    `);
+                } else if (secId === 'sec6') {
+                    const diagramPrompt = document.getElementById('input-diagram-prompt').value;
+                    const showWordBank = document.getElementById('toggle-wordbank').checked;
+                    const diagramLabels = document.getElementById('input-diagram-labels').value.split(',').map(s => s.trim()).filter(Boolean);
+                    const shuffledBank = deterministicShuffle(diagramLabels);
+
+                    orderedRenderedBlocks.push(`
+                        <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2.5">
+                            <div class="border-b border-slate-200 pb-1.5">
+                                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
+                            </div>
+                            ${diagramPrompt.trim() ? `<p class="text-xs font-semibold text-slate-800">${escapeHtml(diagramPrompt)}</p>` : ''}
+                            <div class="grid grid-cols-12 gap-3 items-stretch">
+                                <div class="col-span-5 border-2 border-dashed border-slate-300 rounded-lg bg-slate-50/40 min-h-[145px] p-2 flex flex-col items-center justify-center text-center overflow-hidden">
+                                    ${state.diagramImageDataUrl
+                                        ? `<img src="${state.diagramImageDataUrl}" alt="Uploaded Diagram" class="max-h-[180px] w-auto object-contain rounded">`
+                                        : `<span class="text-[11px] font-semibold text-slate-400">Paste / Sketch Diagram Here</span>
+                                           <span class="text-[10px] text-slate-400 mt-1">(Number parts 1–${Math.max(1, diagramLabels.length)})</span>`
+                                    }
+                                </div>
+                                <div class="col-span-7 space-y-1.5">
+                                    ${diagramLabels.map((_, i) => `
+                                        <div class="flex items-center gap-2 text-xs">
+                                            <span class="w-5 h-5 rounded-full bg-slate-800 text-white font-bold text-[10px] flex items-center justify-center shrink-0">${i + 1}</span>
+                                            <div class="flex-1 border-b border-slate-400 h-5"></div>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                            ${showWordBank && shuffledBank.length > 0 ? `
+                                <div class="bg-slate-50 border border-slate-200 rounded-lg p-2">
+                                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block mb-1">Shuffled Label Bank:</span>
+                                    <div class="flex flex-wrap gap-1.5">
+                                        ${shuffledBank.map(lbl => `<span class="px-2 py-0.5 bg-white border border-slate-300 rounded text-[11px] font-medium text-slate-700">${escapeHtml(lbl)}</span>`).join('')}
+                                    </div>
+                                </div>
+                            ` : ''}
+                        </section>
+                    `);
+                } else if (secId === 'sec7') {
+                    const seqSteps = document.getElementById('input-sequence-steps').value.split('\n').map(s => s.trim()).filter(Boolean);
+                    const seqWhy = document.getElementById('input-sequence-why').value;
+                    const scrambledSeq = deterministicShuffle(seqSteps.map((txt, idx) => ({ letter: String.fromCharCode(65 + idx), txt })));
+
+                    orderedRenderedBlocks.push(`
+                        <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2.5">
+                            <div class="border-b border-slate-200 pb-1.5">
+                                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
+                            </div>
+                            <div class="bg-slate-50 border border-slate-200 rounded-lg p-2 space-y-1">
+                                ${instrText ? `<span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">${escapeHtml(instrText)}</span>` : ''}
+                                <div class="grid grid-cols-1 gap-1 text-[11px] text-slate-700">
+                                    ${scrambledSeq.map(item => `<div><strong class="font-mono text-slate-900">[${item.letter}]</strong> ${escapeHtml(item.txt)}</div>`).join('')}
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-center gap-1.5 py-1">
+                                ${seqSteps.map((_, idx) => `
+                                    <div class="flex items-center gap-1.5">
+                                        <div class="w-12 h-9 border-2 border-slate-400 rounded-lg flex flex-col items-center justify-between p-0.5 bg-white">
+                                            <span class="text-[9px] font-bold text-slate-400">Step ${idx + 1}</span>
+                                        </div>
+                                        ${idx < seqSteps.length - 1 ? `<span class="text-slate-400 font-bold text-sm">➔</span>` : ''}
+                                    </div>
+                                `).join('')}
+                            </div>
+                            ${seqWhy.trim() ? `
+                                <div class="space-y-1">
+                                    <p class="text-[11px] font-semibold text-slate-800">${escapeHtml(seqWhy)}</p>
+                                    <div class="border-b border-slate-300 h-4"></div>
+                                    <div class="border-b border-slate-300 h-4"></div>
+                                </div>
+                            ` : ''}
+                        </section>
+                    `);
+                } else if (secId === 'sec8') {
+                    const errorStatement = document.getElementById('input-error-statement').value;
+                    const errorPrompt = document.getElementById('input-error-prompt').value;
+
+                    orderedRenderedBlocks.push(`
+                        <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2">
+                            <div class="border-b border-slate-200 pb-1.5">
+                                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
+                            </div>
+                            <div class="bg-amber-50/70 border-l-4 border-amber-500 p-2 rounded-r-lg text-xs text-slate-800 italic min-h-[28px]">
+                                ${escapeHtml(errorStatement)}
+                            </div>
+                            ${errorPrompt.trim() ? `<p class="text-xs font-semibold text-slate-800">${escapeHtml(errorPrompt)}</p>` : ''}
+                            <div class="grid grid-cols-2 gap-2">
+                                <div class="border border-slate-300 rounded-lg p-2 min-h-[58px] bg-slate-50/30">
+                                    <span class="text-[10px] font-bold uppercase text-rose-700 block mb-1">A. Why It Is Flawed:</span>
+                                    <div class="border-b border-slate-200 h-4"></div>
+                                    <div class="border-b border-slate-200 h-4"></div>
+                                </div>
+                                <div class="border border-slate-300 rounded-lg p-2 min-h-[58px] bg-slate-50/30">
+                                    <span class="text-[10px] font-bold uppercase text-emerald-700 block mb-1">B. Corrected Version:</span>
+                                    <div class="border-b border-slate-200 h-4"></div>
+                                    <div class="border-b border-slate-200 h-4"></div>
+                                </div>
+                            </div>
+                        </section>
+                    `);
+                } else if (secId === 'sec9') {
+                    const decoderScaffold = document.getElementById('input-decoder-scaffold').value;
+                    const decoderSource = document.getElementById('input-decoder-source').value;
+                    let decoderBoxesHtml = '';
+                    if (decoderScaffold === 'i2') {
+                        decoderBoxesHtml = `
+                            <div class="grid grid-cols-2 gap-2">
+                                <div class="border border-slate-300 rounded-lg p-2 min-h-[58px]">
+                                    <span class="text-[10px] font-extrabold uppercase text-sky-800 block mb-1">1. What I See (Trends / Details):</span>
+                                    <div class="border-b border-slate-200 h-4"></div>
+                                    <div class="border-b border-slate-200 h-4"></div>
+                                </div>
+                                <div class="border border-slate-300 rounded-lg p-2 min-h-[58px]">
+                                    <span class="text-[10px] font-extrabold uppercase text-sky-800 block mb-1">2. What It Means (Conclusion):</span>
+                                    <div class="border-b border-slate-200 h-4"></div>
+                                    <div class="border-b border-slate-200 h-4"></div>
+                                </div>
+                            </div>
+                        `;
+                    } else if (decoderScaffold === 'cer') {
+                        decoderBoxesHtml = `
+                            <div class="space-y-1.5 text-[11px]">
+                                <div class="border border-slate-300 rounded px-2 py-1.5"><strong>Claim:</strong></div>
+                                <div class="border border-slate-300 rounded px-2 py-1.5"><strong>Evidence:</strong></div>
+                                <div class="border border-slate-300 rounded px-2 py-2"><strong>Reasoning:</strong></div>
+                            </div>
+                        `;
+                    } else {
+                        decoderBoxesHtml = `
+                            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                                <div class="border border-slate-300 rounded p-1.5 min-h-[38px]"><strong>H</strong>istorical Situation:</div>
+                                <div class="border border-slate-300 rounded p-1.5 min-h-[38px]"><strong>I</strong>ntended Audience:</div>
+                                <div class="border border-slate-300 rounded p-1.5 min-h-[38px]"><strong>P</strong>urpose:</div>
+                                <div class="border border-slate-300 rounded p-1.5 min-h-[38px]"><strong>P</strong>oint of View:</div>
+                            </div>
+                        `;
+                    }
+
+                    orderedRenderedBlocks.push(`
+                        <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2">
+                            <div class="flex items-center justify-between border-b border-slate-200 pb-1.5 gap-2">
+                                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
+                                ${instrText ? `<span class="text-[10px] font-semibold text-slate-500 shrink-0">${escapeHtml(instrText)}</span>` : ''}
+                            </div>
+                            ${decoderSource.trim()
+                                ? `<div class="bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs text-slate-800">${escapeHtml(decoderSource)}</div>`
+                                : `<div class="h-24 border-2 border-dashed border-slate-300 rounded-lg flex items-center justify-center text-[11px] text-slate-400">Attach or Sketch Graph / Data Table Here</div>`
+                            }
+                            ${decoderBoxesHtml}
+                        </section>
+                    `);
+                } else if (secId === 'sec10') {
+                    const formulaList = document.getElementById('input-formula-list').value.split('\n').map(s => s.trim()).filter(Boolean);
+                    orderedRenderedBlocks.push(`
+                        <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2">
+                            <div class="flex items-center justify-between border-b border-slate-200 pb-1.5 gap-2">
+                                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
+                                ${instrText ? `<span class="text-[10px] font-semibold text-slate-500 shrink-0">${escapeHtml(instrText)}</span>` : ''}
+                            </div>
+                            <table class="w-full border-collapse text-xs">
+                                <thead>
+                                    <tr class="bg-slate-100 text-slate-800 font-bold">
+                                        <th class="border border-slate-300 px-2 py-1 text-left w-1/3">Formula / Rule Name</th>
+                                        <th class="border border-slate-300 px-2 py-1 text-left w-1/3">Write From Memory</th>
+                                        <th class="border border-slate-300 px-2 py-1 text-left w-1/3">When to Use & Units</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${formulaList.map(f => `
+                                        <tr>
+                                            <td class="border border-slate-300 px-2 py-2 font-semibold text-slate-800 bg-slate-50/50">${escapeHtml(f)}</td>
+                                            <td class="border border-slate-300 px-2 py-3"></td>
+                                            <td class="border border-slate-300 px-2 py-3"></td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </section>
+                    `);
+                } else if (secId === 'sec11') {
+                    const quickfireItems = document.getElementById('input-quickfire-items').value.split(',').map(s => s.trim()).filter(Boolean);
+                    orderedRenderedBlocks.push(`
+                        <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2">
+                            <div class="flex items-center justify-between border-b border-slate-200 pb-1.5 gap-2">
+                                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
+                                ${instrText ? `<span class="text-[10px] font-semibold text-slate-500 shrink-0">${escapeHtml(instrText)}</span>` : ''}
+                            </div>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                ${quickfireItems.map(item => `
+                                    <div class="border border-slate-300 rounded-lg p-2 min-h-[68px] flex flex-col justify-between bg-slate-50/30">
+                                        <span class="text-[11px] font-bold text-slate-800 border-b border-slate-200 pb-0.5">${escapeHtml(item)}</span>
+                                        <div class="space-y-2.5 pt-1">
+                                            <div class="border-b border-dotted border-slate-300"></div>
+                                            <div class="border-b border-dotted border-slate-300"></div>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </section>
+                    `);
+                } else if (secId === 'sec4') {
+                    orderedRenderedBlocks.push(`
+                        <section class="study-section border border-slate-300 rounded-xl p-3 bg-white">
+                            <div class="flex items-center justify-between border-b border-slate-200 pb-1.5 mb-2 gap-2">
+                                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
+                                ${instrText ? `<span class="text-[10px] font-semibold text-slate-500 shrink-0">${escapeHtml(instrText)}</span>` : ''}
+                            </div>
+                            <div class="space-y-2.5">
+                                ${state.scenarios.map((scen, idx) => `
+                                    <div class="bg-slate-50/70 border border-slate-200 rounded-lg p-2.5 space-y-2">
+                                        <p class="text-xs font-semibold text-slate-800 leading-snug"><span class="font-extrabold text-slate-900">Scenario ${String.fromCharCode(65 + idx)}:</span> ${escapeHtml(scen)}</p>
+                                        <div class="space-y-2.5 pt-1">
+                                            <div class="border-b border-slate-300"></div>
+                                            <div class="border-b border-slate-300"></div>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </section>
+                    `);
+                } else if (secId === 'sec5') {
+                    orderedRenderedBlocks.push(`
+                        <section class="study-section border border-slate-300 rounded-xl p-3 bg-white">
+                            <div class="flex items-center justify-between border-b border-slate-200 pb-1.5 mb-2 gap-2">
+                                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
+                                ${instrText ? `<span class="text-[10px] font-semibold text-slate-500 shrink-0">${escapeHtml(instrText)}</span>` : ''}
+                            </div>
+                            <div class="space-y-2.5">
+                                ${state.clusters.map(cluster => {
+                                    const terms = cluster.split(',').map(t => t.trim()).filter(Boolean);
+                                    return `
+                                        <div class="space-y-1.5">
+                                            <div class="flex flex-wrap gap-1.5">
+                                                ${terms.map(t => `<span class="px-2 py-0.5 bg-slate-100 border border-slate-300 rounded-md text-[11px] font-bold text-slate-800">${escapeHtml(t)}</span>`).join('')}
+                                            </div>
+                                            <div class="border-b border-slate-300 h-4"></div>
+                                            <div class="border-b border-slate-300 h-4"></div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </section>
+                    `);
+                } else if (secId === 'sec12') {
+                    orderedRenderedBlocks.push(`
+                        <section class="study-section border-2 border-slate-800 rounded-xl p-3 bg-slate-50/60 space-y-2">
+                            <div class="flex items-center justify-between border-b border-slate-300 pb-1 gap-2">
+                                <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">${escapeHtml(heading)}</h2>
+                                ${instrText ? `<span class="text-[10px] font-semibold text-slate-500 shrink-0">${escapeHtml(instrText)}</span>` : ''}
+                            </div>
+                            <div class="grid grid-cols-1 gap-1.5 text-xs">
+                                <div class="flex items-end gap-2">
+                                    <span class="font-bold text-slate-800 shrink-0">1. My #1 "Red Zone" topic (Pen 2 corrections):</span>
+                                    <div class="flex-1 border-b border-slate-400 h-4"></div>
+                                </div>
+                                <div class="flex items-end gap-2">
+                                    <span class="font-bold text-slate-800 shrink-0">2. Specific practice task I will do tonight:</span>
+                                    <div class="flex-1 border-b border-slate-400 h-4"></div>
+                                </div>
+                                <div class="flex items-end gap-2">
+                                    <span class="font-bold text-slate-800 shrink-0">3. Question to ask my teacher before the quiz:</span>
+                                    <div class="flex-1 border-b border-slate-400 h-4"></div>
+                                </div>
+                            </div>
+                        </section>
+                    `);
+                }
+            });
+
+            // Split active ordered blocks into 2 balanced columns when 2-Column mode is active
+            const splitPoint = Math.ceil(orderedRenderedBlocks.length / 2);
+            const leftColBlocks = orderedRenderedBlocks.slice(0, splitPoint).join('');
+            const rightColBlocks = orderedRenderedBlocks.slice(splitPoint).join('');
+            const allOrderedBlocks = orderedRenderedBlocks.join('');
+
+            const contentHtml = `
+                <!-- Study Guide Top Banner & Student Header (Course Tag Removed) -->
+                <div class="border-b-2 border-slate-900 pb-3 mb-4">
+                    <div class="flex items-start justify-between gap-4">
+                        <div>
+                            ${subtitle.trim() ? `<p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-0.5">${escapeHtml(subtitle)}</p>` : ''}
+                            <h1 class="text-xl font-extrabold text-slate-950 tracking-tight leading-snug">${escapeHtml(title)}</h1>
+                        </div>
+
+                        <!-- Student Name / Date / Period Block -->
+                        <div class="w-64 shrink-0 border border-slate-400 rounded-lg p-2 bg-slate-50/60 text-xs space-y-1.5">
+                            <div class="flex items-end gap-1.5">
+                                <span class="font-bold text-slate-700 text-[11px]">Name:</span>
+                                <div class="flex-1 border-b border-slate-400 h-3.5"></div>
+                            </div>
+                            <div class="flex gap-2">
+                                <div class="flex items-end gap-1 flex-1">
+                                    <span class="font-bold text-slate-700 text-[11px]">Date:</span>
+                                    <div class="flex-1 border-b border-slate-400 h-3.5"></div>
+                                </div>
+                                <div class="flex items-end gap-1 w-20">
+                                    <span class="font-bold text-slate-700 text-[11px]">Per:</span>
+                                    <div class="flex-1 border-b border-slate-400 h-3.5"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    ${showTwoPen ? `
+                        <div class="mt-2.5 bg-slate-100 border border-slate-300 rounded-lg px-3 py-1.5 flex items-center justify-between text-[11px] text-slate-700">
+                            <span class="font-bold text-slate-900">Two-Color Retrieval Protocol:</span>
+                            <span><strong>Pen 1 (Blue/Black):</strong> Complete from memory first.</span>
+                            <span><strong>Pen 2 (Red/Green):</strong> Check notes & fill in gaps.</span>
+                        </div>
+                    ` : ''}
+                </div>
+
+                <!-- Main Body Grid (1 Column or 2 Columns) -->
+                <div class="${gridClass}">
+                    ${isTwoCol ? `
+                        <div class="space-y-4">
+                            ${leftColBlocks}
+                        </div>
+                        <div class="space-y-4">
+                            ${rightColBlocks}
+                        </div>
+                    ` : `
+                        ${allOrderedBlocks}
+                    `}
+                </div>
+            `;
+
+            document.getElementById('paper-content').innerHTML = contentHtml;
+            applyPageBreakProtection();
+            applyAutoScale();
+        }
+
+        // --- KEEP SECTIONS TOGETHER ACROSS PAGE 1 / PAGE 2 BOUNDARY ---
+        function applyPageBreakProtection() {
+            const sections = document.querySelectorAll('#paper-content .study-section');
+            sections.forEach(sec => {
+                sec.style.marginTop = '';
+            });
+
+            if (!state.keepTogether || state.maxPages < 2) return;
+
+            const paperContent = document.getElementById('paper-content');
+            const pageHeight = 1056; // Exact 11-inch Page 1 height in px
+            const topPage2Margin = 32; // Clean top padding when pushed to Page 2
+
+            const orderedSections = Array.from(sections).sort((a, b) => a.offsetTop - b.offsetTop);
+
+            for (const sec of orderedSections) {
+                const top = sec.offsetTop;
+                const height = sec.offsetHeight;
+                const bottom = top + height;
+
+                if (top < pageHeight && bottom > pageHeight && height < (pageHeight - 64)) {
+                    const pushDistance = (pageHeight - top) + topPage2Margin;
+                    sec.style.marginTop = `${pushDistance}px`;
+                }
+            }
+        }
+
+        // --- AUTOMATIC 1-OR-2-PAGE SCALING ENGINE ---
+        function applyAutoScale() {
+            const paperSheet = document.getElementById('paper-sheet');
+            const paperContent = document.getElementById('paper-content');
+            const paperWrapper = document.getElementById('paper-wrapper');
+            const viewport = document.getElementById('preview-viewport');
+
+            paperContent.style.zoom = '1';
+            paperSheet.style.height = 'auto';
+
+            const pageHeight = 1056;
+            const maxAllowedHeight = pageHeight * state.maxPages;
+            const naturalHeight = paperContent.scrollHeight;
+
+            let contentZoom = 1;
+            if (naturalHeight > maxAllowedHeight) {
+                contentZoom = Math.max(0.55, (maxAllowedHeight - 8) / naturalHeight);
+                paperContent.style.zoom = contentZoom.toFixed(3);
+                applyPageBreakProtection();
+            }
+
+            const finalContentHeight = paperContent.scrollHeight * contentZoom;
+            const totalPages = finalContentHeight > pageHeight + 12 ? 2 : 1;
+            paperSheet.style.height = `${totalPages * pageHeight}px`;
+
+            const availableWidth = viewport.clientWidth - 48;
+            const viewportScale = availableWidth < 816 ? Math.max(0.38, availableWidth / 816) : 1;
+
+            paperSheet.style.transform = `scale(${viewportScale})`;
+            paperWrapper.style.height = `${totalPages * pageHeight * viewportScale}px`;
+            paperWrapper.style.width = `${816 * viewportScale}px`;
+
+            const pageBadge = document.getElementById('page-count-badge');
+            pageBadge.textContent = totalPages === 1 ? 'Fits on 1 Page' : '2 Pages (Max)';
+            pageBadge.className = totalPages === 1
+                ? 'font-semibold text-emerald-700'
+                : 'font-semibold text-indigo-600';
+
+            const scalePct = Math.round(contentZoom * 100);
+            const scaleBadge = document.getElementById('scale-badge');
+            scaleBadge.textContent = scalePct < 100
+                ? `Auto-Fit Scale: ${scalePct}%`
+                : 'Auto-Fit Scale: 100%';
+        }
+
+        // --- UTILITY: SAFE HTML ESCAPING ---
+        function escapeHtml(str) {
+            if (!str) return '';
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
