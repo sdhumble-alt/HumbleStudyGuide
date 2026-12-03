@@ -487,9 +487,9 @@
         .ref-jump { text-align: left; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 9px; font-size: 9pt; font-weight: 600; color: #1e2a3a; cursor: pointer; }
         .ref-jump:hover { border-color: var(--btn-primary-bg); background: #eef3fb; }
         .ref-actions { float: right; display: flex; gap: 6px; margin: 0 0 6px 10px; }
-        /* PDF export: fixed 7.5in content width (8.5in page with 0.5in margins) */
+        /* PDF export: fixed 8in content width (8.5in page with 0.25in margins) */
         /* flex column so card margins don't collapse (keeps the page-break pushes exact) */
-        #reference-view.ref-exporting { display: flex !important; flex-direction: column; max-width: none !important; width: 720px !important; padding: 0 !important; margin: 0 !important; background: #ffffff; }
+        #reference-view.ref-exporting { display: flex !important; flex-direction: column; max-width: none !important; width: 768px !important; padding: 0 !important; margin: 0 !important; background: #ffffff; }
         #reference-view.ref-exporting .ref-actions { display: none !important; }
         #reference-view.ref-exporting .ref-card, #reference-view.ref-exporting .ref-intro { margin-bottom: 12px; }
         @media print {
@@ -1861,7 +1861,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                         <div id="page-break-markers"></div>
 
                         <!-- Inner Scalable Content Container -->
-                        <div id="paper-content" class="p-8"></div>
+                        <div id="paper-content" style="padding: 24px;"></div>
                     </div>
                 </div>
 
@@ -1871,7 +1871,7 @@ Chi-Square Test Statistic (χ²)</textarea>
 
                 <div class="export-tray">
                     <div class="btn-row">
-                        <button type="button" id="btn-save-pdf" onclick="saveGuideToPdf()" class="btn btn-primary" title="Download study guide directly as a PDF file">
+                        <button type="button" id="btn-save-pdf" onclick="saveGuideToPdf()" class="btn btn-primary" title="Save the study guide as a PDF file (choose name and folder)">
                             <i class="ti ti-file-type-pdf"></i> Download PDF
                         </button>
                         <button type="button" onclick="window.print()" class="btn btn-secondary" title="Print directly to printer">
@@ -2393,18 +2393,59 @@ Chi-Square Test Statistic (χ²)</textarea>
             }
         }
 
-        function saveSettingsToFile() {
-            const data = captureSettings();
-            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        // --- SAVE AS: let the user choose the file name and folder ---
+        // Chrome/Edge show the system "Save As" dialog. Other browsers (Safari, Firefox) can't,
+        // so they get a pop-up asking for the file name, then save to their Downloads folder.
+        // Call this FIRST, straight from the click (browsers only allow the dialog right after a click).
+        // Returns null if the user cancels.
+        async function pickSaveTarget(suggestedName, description, mime, ext) {
+            if (window.showSaveFilePicker) {
+                try {
+                    const handle = await window.showSaveFilePicker({
+                        suggestedName,
+                        types: [{ description, accept: { [mime]: [ext] } }]
+                    });
+                    return { handle, name: handle.name };
+                } catch (e) {
+                    if (e && e.name === 'AbortError') return null;   // user pressed Cancel
+                    // Any other problem: fall back to the file-name pop-up below
+                }
+            }
+            let name = window.prompt('Save as — file name:', suggestedName);
+            if (name === null) return null;
+            name = name.trim().replace(/[\\/:*?"<>|]+/g, '_') || suggestedName;
+            if (!name.toLowerCase().endsWith(ext)) name += ext;
+            return { name };
+        }
+
+        async function writeSaveTarget(target, blob) {
+            if (target.handle) {
+                const writable = await target.handle.createWritable();
+                await writable.write(blob);
+                await writable.close();
+                return;
+            }
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = 'study_guide_settings.json';
+            a.download = target.name;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            setSettingsStatus('Settings file downloaded.');
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        async function saveSettingsToFile() {
+            const data = captureSettings();
+            const target = await pickSaveTarget('study_guide_settings.json', 'Study guide settings', 'application/json', '.json');
+            if (!target) return;
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            try {
+                await writeSaveTarget(target, blob);
+                setSettingsStatus(`Settings saved as ${target.name}.`);
+            } catch (e) {
+                alert('Could not save the settings file: ' + (e && e.message ? e.message : e));
+            }
         }
 
         function loadSettingsFromFile(event) {
@@ -2713,18 +2754,17 @@ Chi-Square Test Statistic (χ²)</textarea>
             recordHistory(true);
         }
 
-        function saveGuideToFile() {
-            const data = captureSnapshot();
+        async function saveGuideToFile() {
+            const data = captureSnapshot();   // taken before the dialog opens
             const title = (data.fields['input-title'] || 'study_guide').trim().replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '').toLowerCase();
+            const target = await pickSaveTarget(`${title || 'study_guide'}.json`, 'Study guide', 'application/json', '.json');
+            if (!target) return;
             const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `${title || 'study_guide'}.json`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            try {
+                await writeSaveTarget(target, blob);
+            } catch (e) {
+                alert('Could not save the study guide: ' + (e && e.message ? e.message : e));
+            }
         }
 
         function loadGuideFromFile(event) {
@@ -2745,6 +2785,11 @@ Chi-Square Test Statistic (χ²)</textarea>
         }
 
         async function saveGuideToPdf() {
+            const rawTitle = document.getElementById('input-title').value || 'A_Humble_Study_Guide';
+            const safeFilename = rawTitle.trim().replace(/[^a-z0-9_-]+/gi, '_').toLowerCase() + '.pdf';
+            const target = await pickSaveTarget(safeFilename, 'PDF document', 'application/pdf', '.pdf');
+            if (!target) return;
+
             const btn = document.getElementById('btn-save-pdf');
             const origHtml = btn ? btn.innerHTML : '';
             if (btn) {
@@ -2770,9 +2815,9 @@ Chi-Square Test Statistic (χ²)</textarea>
                 paperSheet.classList.add('exporting');
                 paperWrapper.style.width = '816px';
                 paperWrapper.style.height = 'auto';
-
-                const rawTitle = document.getElementById('input-title').value || 'A_Humble_Study_Guide';
-                const safeFilename = rawTitle.trim().replace(/[^a-z0-9_-]+/gi, '_').toLowerCase() + '.pdf';
+                // Re-pack the pages in exactly the state being captured, so every page keeps its 0.25in margins
+                const exportZoom = parseFloat(document.getElementById('paper-content').style.zoom) || 1;
+                if (document.getElementById('two-col-flow')) layoutTwoColumns(exportZoom); else applyPageBreakProtection();
 
                 const opt = {
                     margin: 0,
@@ -2782,7 +2827,10 @@ Chi-Square Test Statistic (χ²)</textarea>
                     jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
                 };
 
-                await html2pdf().set(opt).from(paperSheet).save();
+                const pdfBlob = await html2pdf().set(opt).from(paperSheet).outputPdf('blob');
+                await writeSaveTarget(target, pdfBlob);
+            } catch (e) {
+                alert('Could not save the PDF: ' + (e && e.message ? e.message : e));
             } finally {
                 pageBreakMarkers.style.display = prevBreakDisplay;
                 paperSheet.classList.remove('exporting');
@@ -4231,7 +4279,12 @@ Chi-Square Test Statistic (χ²)</textarea>
 
             applyPageBreakProtection();
             applyAutoScale();
+            // The styling script adds CSS for newly used classes a moment after the sheet is built,
+            // which can change section heights; lay the pages out again once that has happened.
+            clearTimeout(relayoutTimer);
+            relayoutTimer = setTimeout(applyAutoScale, 60);
         }
+        let relayoutTimer = null;
 
         // On-screen scale of the sheet (its CSS transform), measured from its real size.
         function sheetViewScale() {
@@ -4243,6 +4296,9 @@ Chi-Square Test Statistic (χ²)</textarea>
         // Unsplit copies of the sections from the last render. Every layout pass starts from these,
         // so splits made at one auto-fit zoom never carry over to the next try.
         let pristineSections = [];
+        // Printed margin on every side of every page: 0.25in = 24px. It's kept at 24 real pixels at
+        // any auto-fit zoom, so in the content's own (zoomed) units it's 24 / zoom.
+        const PAGE_MARGIN_PX = 24;
 
         function restorePristineSections(container) {
             if (!container || !pristineSections.length) return [...container.querySelectorAll('.study-section')];
@@ -4335,7 +4391,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             const measure = sec => sec.getBoundingClientRect().height / f;
 
             const GAP = 16;
-            const MARGIN = 32;
+            const MARGIN = PAGE_MARGIN_PX / z;
             const pageH = 1056 / z;
             const pageTop = k => (k === 0 ? flowTop : k * pageH + MARGIN);
             const pageBottom = k => (k + 1) * pageH - MARGIN;
@@ -4380,7 +4436,7 @@ Chi-Square Test Statistic (χ²)</textarea>
 
             // 3) Build one two-column row per page, pushing each row to the top of its page
             flow.innerHTML = '';
-            let prevBottom = flowTop;
+            let prevRow = null;
             pages.forEach((pg, idx) => {
                 if (!pg.cols[0].length && !pg.cols[1].length) return;
                 const row = document.createElement('div');
@@ -4391,10 +4447,13 @@ Chi-Square Test Statistic (χ²)</textarea>
                     list.forEach(sec => c.appendChild(sec));
                     row.appendChild(c);
                 });
-                const top = pageTop(idx);
-                if (idx > 0) row.style.marginTop = `${Math.max(0, top - prevBottom)}px`;
-                prevBottom = top + Math.max(pg.used[0], pg.used[1]);
                 flow.appendChild(row);
+                if (idx > 0 && prevRow) {
+                    // Measure where the previous page's row really ends, so each page starts exactly one margin below its top edge
+                    const prevBottom = (prevRow.getBoundingClientRect().bottom - paperContent.getBoundingClientRect().top) / f;
+                    row.style.marginTop = `${Math.max(0, pageTop(idx) - prevBottom)}px`;
+                }
+                prevRow = row;
             });
         }
 
@@ -4414,7 +4473,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             const z = parseFloat(paperContent.style.zoom) || 1;
             const f = sheetViewScale() * z;
             const pageH = 1056 / z;
-            const MARGIN = 32;
+            const MARGIN = PAGE_MARGIN_PX / z;
             const freshRoom = pageH - 2 * MARGIN;
 
             let guard = 0;
@@ -4426,12 +4485,12 @@ Chi-Square Test Statistic (χ²)</textarea>
                 const height = r.height / f;
                 const bottom = top + height;
                 const boundary = (Math.floor(top / pageH) + 1) * pageH;
-                if (bottom <= boundary - 8) continue;   // fits on this page
+                if (bottom <= boundary - MARGIN) continue;   // fits above this page's bottom margin
 
-                const atPageTop = top - (boundary - pageH) <= MARGIN + 24;
+                const atPageTop = top - (boundary - pageH) <= MARGIN + 24 / z;
                 const forced = height > freshRoom;
                 if (forced || sectionAllowsContinue(sec)) {
-                    const idx = findSplitIndex(sec, boundary - 8 - top, f);
+                    const idx = findSplitIndex(sec, boundary - MARGIN - top, f);
                     if (idx) {
                         const rest = splitSectionAt(sec, idx);
                         sections.splice(i + 1, 0, rest);
@@ -4470,6 +4529,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             // Lay the sheet out at a zoom and return its height in sheet pixels
             const heightAtZoom = z => {
                 paperContent.style.zoom = z === 1 ? '1' : z.toFixed(3);
+                paperContent.style.padding = `${PAGE_MARGIN_PX / z}px`;   // 0.25in on paper at any zoom
                 if (isTwoColFlow) layoutTwoColumns(z); else applyPageBreakProtection();
                 return paperContent.getBoundingClientRect().height / sheetViewScale();
             };
@@ -4751,28 +4811,38 @@ Chi-Square Test Statistic (χ²)</textarea>
         }
 
         async function saveReferenceToPdf() {
+            const refSubj = subjectLabel(document.getElementById('ref-subject').value || 'science');
+            const filename = ('section_reference_' + refSubj).replace(/[^a-z0-9_-]+/gi, '_').toLowerCase() + '.pdf';
+            const target = await pickSaveTarget(filename, 'PDF document', 'application/pdf', '.pdf');
+            if (!target) return;
             const view = document.getElementById('reference-view');
             const btn = document.getElementById('btn-ref-pdf');
             const origHtml = btn ? btn.innerHTML : '';
             if (btn) { btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader-2"></i> Generating PDF...'; }
-            view.classList.add('ref-exporting');
-            let blocks = [];
+            // Lay the pages out on a copy that sits directly in <body>, the same way the PDF renderer
+            // copies it. Measuring inside the app panel gave different card heights (it inherits other
+            // styles there), which pushed cards to new pages too early.
+            const holder = document.createElement('div');
+            holder.style.cssText = 'position: absolute; left: -12000px; top: 0; width: 768px; background: #ffffff;';
+            const copy = view.cloneNode(true);
+            copy.classList.add('ref-exporting');
+            holder.appendChild(copy);
+            document.body.appendChild(holder);
             try {
-                // 0.5in margins on letter paper: 7.5in x 10in of content = 720 x 960 CSS px
-                blocks = layoutReferenceForPdf(view, 960);
-                const subj = subjectLabel(document.getElementById('ref-subject').value || 'science');
-                const filename = ('section_reference_' + subj).replace(/[^a-z0-9_-]+/gi, '_').toLowerCase() + '.pdf';
+                // 0.25in margins on letter paper: 8in x 10.5in of content = 768 x 1008 CSS px
+                layoutReferenceForPdf(copy, 1008);
                 await html2pdf().set({
-                    margin: 0.5,
+                    margin: 0.25,
                     filename,
                     image: { type: 'jpeg', quality: 0.98 },
-                    html2canvas: { scale: 2, useCORS: true, letterRendering: true, windowWidth: 720 },
+                    html2canvas: { scale: 2, useCORS: true, letterRendering: true, scrollX: 0, scrollY: 0 },
                     jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' },
                     pagebreak: { mode: ['css'] }
-                }).from(view).save();
+                }).from(copy).outputPdf('blob').then(pdfBlob => writeSaveTarget(target, pdfBlob));
+            } catch (e) {
+                alert('Could not save the PDF: ' + (e && e.message ? e.message : e));
             } finally {
-                blocks.forEach(b => { b.style.marginTop = ''; });
-                view.classList.remove('ref-exporting');
+                holder.remove();
                 if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
             }
         }
