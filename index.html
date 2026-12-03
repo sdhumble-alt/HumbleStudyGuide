@@ -2001,8 +2001,21 @@ Chi-Square Test Statistic (χ²)</textarea>
         ];
 
         const LINES_TOGGLE_IDS = ['lines-sec13', 'lines-sec2', 'lines-sec4', 'lines-sec5', 'lines-sec6', 'lines-sec7', 'lines-sec8', 'lines-sec9', 'lines-sec11', 'lines-sec12'];
+        // Per-section "may continue onto the next page/column" toggles (added to each section's editor card)
+        const CONT_TOGGLE_IDS = DEFAULT_SECTION_ORDER.map(id => `cont-${id}`);
+        DEFAULT_SECTION_ORDER.forEach(secId => {
+            const body = document.querySelector(`#card-editor-${secId} .opt-group-body`);
+            if (!body || document.getElementById(`cont-${secId}`)) return;
+            const label = document.createElement('label');
+            label.className = 'toggle-row';
+            label.style.cssText = 'margin: 0; font-size: 8.5pt; color: #475569;';
+            label.title = 'On: if this section reaches the bottom of a page or column, the questions that fit stay there and the rest continue in a "(cont\u2019d)" box. Off: the whole section moves to the next page or column. A section too long for a whole page or column always continues.';
+            label.innerHTML = `<input type="checkbox" id="cont-${secId}" onchange="onFieldEdit()"><span>Let this section continue onto the next page/column (cont\u2019d) to save space</span>`;
+            const instr = body.querySelector(`#instr-${secId}`);
+            if (instr && instr.parentElement === body) instr.after(label); else body.prepend(label);
+        });
         const CHECKBOX_FIELD_IDS = [
-            'toggle-two-pen', 'toggle-matrix', 'toggle-wordbank', 'chk-keep-together', 'chk-single-open', 'toggle-problem-answer', 'sb-name', 'sb-date', 'sb-period', 'sb-class', 'sb-teacher', 'sb-score', ...LINES_TOGGLE_IDS,
+            'toggle-two-pen', 'toggle-matrix', 'toggle-wordbank', 'chk-keep-together', 'chk-single-open', 'toggle-problem-answer', 'sb-name', 'sb-date', 'sb-period', 'sb-class', 'sb-teacher', 'sb-score', ...LINES_TOGGLE_IDS, ...CONT_TOGGLE_IDS,
             ...DEFAULT_SECTION_ORDER.map(id => `enable-${id}`)
         ];
 
@@ -2069,6 +2082,10 @@ Chi-Square Test Statistic (χ²)</textarea>
                 applySectionTitles();
                 LINES_TOGGLE_IDS.forEach(id => {
                     if (!snap.checkboxes || !(id in snap.checkboxes)) document.getElementById(id).checked = id !== 'lines-sec13';
+                });
+                CONT_TOGGLE_IDS.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el && (!snap.checkboxes || !(id in snap.checkboxes))) el.checked = false;
                 });
                 if (snap.checkboxes) {
                     Object.keys(snap.checkboxes).forEach(id => {
@@ -2139,7 +2156,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             ...DEFAULT_SECTION_ORDER.map(id => `instr-${id}`)
         ];
         const SETTINGS_CHECKBOX_IDS = [
-            'toggle-two-pen', 'toggle-matrix', 'toggle-wordbank', 'chk-keep-together', 'chk-single-open', 'toggle-problem-answer', 'sb-name', 'sb-date', 'sb-period', 'sb-class', 'sb-teacher', 'sb-score', ...LINES_TOGGLE_IDS,
+            'toggle-two-pen', 'toggle-matrix', 'toggle-wordbank', 'chk-keep-together', 'chk-single-open', 'toggle-problem-answer', 'sb-name', 'sb-date', 'sb-period', 'sb-class', 'sb-teacher', 'sb-score', ...LINES_TOGGLE_IDS, ...CONT_TOGGLE_IDS,
             ...DEFAULT_SECTION_ORDER.map(id => `enable-${id}`)
         ];
         let DEFAULT_SETTINGS = null;
@@ -3221,6 +3238,8 @@ Chi-Square Test Statistic (χ²)</textarea>
             document.querySelectorAll('#paper-content .sheet-active').forEach(el => el.classList.remove('sheet-active'));
             const part = sheetPartForCard(cardId);
             if (part) part.classList.add('sheet-active');
+            // A section continued onto another page/column has more than one box: mark them all
+            if (part && part.dataset.sec) document.querySelectorAll(`#paper-content .study-section[data-sec="${part.dataset.sec}"]`).forEach(el => el.classList.add('sheet-active'));
             return part;
         }
 
@@ -3717,7 +3736,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                                 </div>
                                 <span class="shrink-0 text-[10px] font-extrabold uppercase tracking-wider text-slate-600 whitespace-nowrap">Confidence Level</span>
                             </div>
-                            <div class="space-y-1.5">
+                            <div class="space-y-1.5" data-split-list>
                                 ${state.objectives.map(obj => `
                                     <div class="flex items-center justify-between gap-3 text-xs py-1 border-b border-dotted border-slate-200 last:border-none">
                                         <span class="text-slate-800 leading-snug">${escapeHtml(obj)}</span>
@@ -3728,7 +3747,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                                 `).join('')}
                             </div>
                             ${scaleLegendText ? `
-                                <div class="mt-2 pt-1.5 border-t border-slate-200 flex justify-end">
+                                <div class="mt-2 pt-1.5 border-t border-slate-200 flex justify-end" data-split-tail>
                                     <span class="text-[10px] font-semibold text-slate-500 bg-slate-50 border border-slate-200 rounded px-2 py-0.5">${escapeHtml(scaleLegendText)}</span>
                                 </div>
                             ` : ''}
@@ -3741,7 +3760,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
                                 ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
-                            <div class="space-y-3.5">
+                            <div class="space-y-3.5" data-split-list>
                                 ${state.prompts.map((p, idx) => `
                                     <div class="space-y-1.5">
                                         <p class="text-xs font-semibold text-slate-800 leading-snug">${idx + 1}. ${escapeHtml(p.q)}</p>
@@ -3750,7 +3769,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                                                 ${p.starter ? formatFillInBlanks(p.starter) : '<div class="border-b-2 border-slate-400 h-6"></div>'}
                                             </div>
                                         ` : `
-                                            <div class="border border-slate-300 rounded-lg bg-slate-50/40 p-3 ${itemLines(p.lines) >= 2 ? 'min-h-[96px]' : ''} flex flex-col justify-between">
+                                            <div class="border border-slate-300 rounded-lg bg-slate-50/40 p-3 flex flex-col justify-between">
                                                 ${p.starter ? `<p class="text-xs italic text-slate-600 leading-[2.2] mb-1">${formatFillInBlanks(p.starter)}</p>` : ''}
                                                 <div class="space-y-6 pt-2">
                                                     ${writeLines('border-b border-slate-300', itemLines(p.lines))}
@@ -3825,7 +3844,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
                                 ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
-                            ${activities.map(activityHtml).join('')}
+                            <div class="space-y-2.5" data-split-list>${activities.map(activityHtml).join('')}</div>
                         </section>
                     `);
                 } else if (secId === 'sec6') {
@@ -3880,7 +3899,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
                                 ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
-                            ${diagrams.map(diagramHtml).join('')}
+                            <div class="space-y-2.5" data-split-list>${diagrams.map(diagramHtml).join('')}</div>
                         </section>
                     `);
                 } else if (secId === 'sec7') {
@@ -3924,7 +3943,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
                                 ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
-                            ${sequences.map(sequenceHtml).join('')}
+                            <div class="space-y-2.5" data-split-list>${sequences.map(sequenceHtml).join('')}</div>
                         </section>
                     `);
                 } else if (secId === 'sec8') {
@@ -3956,7 +3975,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
                                 ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
-                            ${mistakes.map(mistakeHtml).join('')}
+                            <div class="space-y-2" data-split-list>${mistakes.map(mistakeHtml).join('')}</div>
                         </section>
                     `);
                 } else if (secId === 'sec9') {
@@ -4009,7 +4028,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
                                 ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
-                            ${sources.map(evidenceHtml).join('')}
+                            <div class="space-y-2" data-split-list>${sources.map(evidenceHtml).join('')}</div>
                         </section>
                     `);
                 } else if (secId === 'sec10') {
@@ -4028,7 +4047,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                                         <th class="border border-slate-300 px-2 py-1 text-left w-1/3">When to Use &amp; Units</th>
                                     </tr>
                                 </thead>
-                                <tbody>
+                                <tbody data-split-list>
                                     ${formulaList.map(f => `
                                         <tr>
                                             <td class="border border-slate-300 px-2 py-2 font-semibold text-slate-800 bg-slate-50/50">${escapeHtml(f)}</td>
@@ -4048,7 +4067,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
                                 ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
-                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5" data-split-list>
                                 ${quickfireItems.map(item => `
                                     <div class="border border-slate-300 rounded-lg p-2.5 min-h-[86px] flex flex-col justify-between bg-slate-50/30">
                                         <span class="text-[11px] font-bold text-slate-800 border-b border-slate-200 pb-0.5">${escapeHtml(item)}</span>
@@ -4069,7 +4088,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
                                 ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
-                            <div class="space-y-3">
+                            <div class="space-y-3" data-split-list>
                                 ${problems.map((prob, idx) => `
                                     <div class="space-y-1.5">
                                         <p class="text-xs font-semibold text-slate-800 leading-snug">${idx + 1}. ${escapeHtml(prob)}</p>
@@ -4097,7 +4116,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
                                 ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
-                            <div class="space-y-3">
+                            <div class="space-y-3" data-split-list>
                                 ${state.scenarios.map((scen, idx) => `
                                     <div class="bg-slate-50/70 border border-slate-200 rounded-lg p-3 space-y-2">
                                         <p class="text-xs font-semibold text-slate-800 leading-snug"><span class="font-extrabold text-slate-900">Scenario ${String.fromCharCode(65 + idx)}:</span> ${escapeHtml(scen)}</p>
@@ -4116,7 +4135,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
                                 ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
-                            <div class="space-y-3">
+                            <div class="space-y-3" data-split-list>
                                 ${state.clusters.map(cluster => {
                                     const terms = cluster.split(',').map(t => t.trim()).filter(Boolean);
                                     return `
@@ -4138,7 +4157,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">${escapeHtml(heading)}</h2>
                                 ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
-                            <div class="grid grid-cols-1 gap-2.5 text-xs">
+                            <div class="grid grid-cols-1 gap-2.5 text-xs" data-split-list>
                                 ${(Array.isArray(state.planQuestions) ? state.planQuestions : DEFAULT_PLAN_QUESTIONS).map((pq, pi) => `${pi + 1}. ${pq}`).map(q => (lineCount === 1 && !isTwoCol) ? `
                                     <div class="flex items-end gap-2">
                                         <span class="font-bold text-slate-800 shrink-0">${escapeHtml(q)}</span>
@@ -4201,11 +4220,12 @@ Chi-Square Test Statistic (χ²)</textarea>
                         </div>
                     </div>
                 ` : `
-                    <div class="${gridClass}">${allOrderedBlocks}</div>
+                    <div id="one-col-flow" class="${gridClass}">${allOrderedBlocks}</div>
                 `}
             `;
 
             document.getElementById('paper-content').innerHTML = contentHtml;
+            pristineSections = [...document.querySelectorAll('#paper-content .study-section')].map(sec => sec.cloneNode(true));
             autosizeAllTextareas();
             if (activeSheetCardId) setActiveSheetPart(activeSheetCardId);
 
@@ -4219,64 +4239,144 @@ Chi-Square Test Statistic (χ²)</textarea>
             return sheet.offsetWidth ? sheet.getBoundingClientRect().width / sheet.offsetWidth : 1;
         }
 
+        // --- CONTINUED SECTIONS: split a section between questions, never inside one ---
+        // Unsplit copies of the sections from the last render. Every layout pass starts from these,
+        // so splits made at one auto-fit zoom never carry over to the next try.
+        let pristineSections = [];
+
+        function restorePristineSections(container) {
+            if (!container || !pristineSections.length) return [...container.querySelectorAll('.study-section')];
+            const fresh = pristineSections.map(sec => sec.cloneNode(true));
+            container.replaceChildren(...fresh);
+            return fresh;
+        }
+
+        // A section may continue ("cont'd") when its own option is on, when the global
+        // keep-together guard is off, or (forced) when it can't fit in a whole page/column.
+        function sectionAllowsContinue(sec) {
+            if (!state.keepTogether) return true;
+            const cb = document.getElementById(`cont-${sec.dataset.sec}`);
+            return !!(cb && cb.checked);
+        }
+
+        function splitItems(sec) {
+            const list = sec.querySelector('[data-split-list]');
+            return list ? [...list.children] : [];
+        }
+
+        // Largest number of questions (at least 1, leaving at least 1) whose box fits in `avail`
+        // content units. f converts on-screen pixels to content units. Returns 0 if none fits.
+        function findSplitIndex(sec, avail, f) {
+            const items = splitItems(sec);
+            if (items.length < 2) return 0;
+            const secRect = sec.getBoundingClientRect();
+            const cs = getComputedStyle(sec);
+            const padBottom = (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0) + 2;
+            const rects = items.map(el => el.getBoundingClientRect());
+            let best = 0;
+            let maxBottom = -Infinity;
+            for (let i = 1; i < items.length; i++) {
+                maxBottom = Math.max(maxBottom, rects[i - 1].bottom);
+                // Only split where a new row starts (grids put several questions on one row)
+                if (rects[i].top < maxBottom - 1) continue;
+                const pieceH = (maxBottom - secRect.top) / f + padBottom;
+                if (pieceH <= avail) best = i; else break;
+            }
+            return best;
+        }
+
+        // Keep the first `idx` questions in `sec`; move the rest into a new "(cont'd)" box placed right after it.
+        function splitSectionAt(sec, idx) {
+            const rest = sec.cloneNode(true);
+            splitItems(sec).slice(idx).forEach(el => el.remove());
+            sec.querySelectorAll('[data-split-tail]').forEach(el => el.remove());
+
+            const restItems = splitItems(rest);
+            restItems.slice(0, idx).forEach(el => el.remove());
+            const first = restItems[idx];
+            if (first && first.classList.contains('border-t') && first.classList.contains('border-dashed')) {
+                first.classList.remove('pt-2.5', 'border-t', 'border-dashed', 'border-slate-300');
+            }
+            rest.style.marginTop = '';
+            rest.dataset.cont = '1';
+            const h2 = rest.querySelector('h2');
+            if (h2) {
+                if (!h2.querySelector('.cont-mark')) h2.insertAdjacentHTML('beforeend', '<span class="cont-mark"> (cont’d)</span>');
+                const instr = h2.nextElementSibling;
+                if (instr && instr.tagName === 'P') instr.remove();   // instructions only print on the first box
+            }
+            sec.after(rest);
+            return rest;
+        }
+
         // --- TWO-COLUMN FLOW: fill page 1 left, then page 1 right, then page 2 left... ---
-        // Sections are never split. zoom is the auto-fit zoom applied to #paper-content.
+        // Sections only split between questions (see sectionAllowsContinue). zoom is the auto-fit zoom applied to #paper-content.
         function layoutTwoColumns(zoom) {
             const flow = document.getElementById('two-col-flow');
             const paperContent = document.getElementById('paper-content');
-            const paperSheet = document.getElementById('paper-sheet');
             if (!flow) return;
             const z = zoom || 1;
-            const sections = [...flow.querySelectorAll('.study-section')];
-            if (!sections.length) return;
 
-            // 1) Put every section in one left column to measure its height at column width
+            // 1) Put every section in one left column to measure it at column width
             flow.innerHTML = '';
             const measureRow = document.createElement('div');
             measureRow.className = 'grid grid-cols-2 gap-4 items-start';
             const measureCol = document.createElement('div');
             measureRow.appendChild(measureCol);
             measureRow.appendChild(document.createElement('div'));
-            sections.forEach(sec => { sec.style.marginTop = ''; sec.style.marginBottom = ''; measureCol.appendChild(sec); });
             flow.appendChild(measureRow);
+            const queue = restorePristineSections(measureCol);
+            if (!queue.length) return;
 
             // Convert on-screen pixels to the content's own (unzoomed) units
             const f = sheetViewScale() * z;
             const contentTop = paperContent.getBoundingClientRect().top;
             const flowTop = (flow.getBoundingClientRect().top - contentTop) / f;
-            const heights = sections.map(sec => sec.getBoundingClientRect().height / f);
+            const measure = sec => sec.getBoundingClientRect().height / f;
 
             const GAP = 16;
             const MARGIN = 32;
             const pageH = 1056 / z;
             const pageTop = k => (k === 0 ? flowTop : k * pageH + MARGIN);
             const pageBottom = k => (k + 1) * pageH - MARGIN;
+            const freshRoom = pageH - 2 * MARGIN;   // a whole column on page 2+
 
-            // 2) Pack in reading order
+            // 2) Pack in reading order, splitting between questions where allowed
             const pages = [{ cols: [[], []], used: [0, 0] }];
             let k = 0, col = 0;
-            sections.forEach((sec, i) => {
-                const h = heights[i];
+            const place = (sec, h, gap) => { pages[k].cols[col].push(sec); pages[k].used[col] += h + gap; };
+            const advance = () => {
+                if (col === 0) { col = 1; return; }
+                k += 1; col = 0;
+                pages.push({ cols: [[], []], used: [0, 0] });
+            };
+            for (let qi = 0; qi < queue.length; qi++) {
+                const sec = queue[qi];
                 for (;;) {
                     const pg = pages[k];
-                    const need = h + (pg.cols[col].length ? GAP : 0);
+                    const h = measure(sec);
+                    const gap = pg.cols[col].length ? GAP : 0;
                     const room = pageBottom(k) - pageTop(k) - pg.used[col];
-                    if (need <= room) {
-                        pg.cols[col].push(sec);
-                        pg.used[col] += need;
+                    if (h + gap <= room) { place(sec, h, gap); break; }
+
+                    const forced = h > freshRoom;   // can't fit in any column, even alone
+                    if (forced || sectionAllowsContinue(sec)) {
+                        const idx = findSplitIndex(sec, room - gap, f);
+                        if (idx) {
+                            const rest = splitSectionAt(sec, idx);
+                            queue.splice(qi + 1, 0, rest);
+                            place(sec, measure(sec), gap);
+                            break;
+                        }
+                    }
+                    if (pg.cols[col].length === 0 && h > freshRoom) {
+                        // A single question taller than a whole column: place it alone here anyway
+                        place(sec, h, gap);
                         break;
                     }
-                    if (pg.cols[col].length === 0) {
-                        // Taller than a whole column: place it alone here anyway
-                        pg.cols[col].push(sec);
-                        pg.used[col] += need;
-                        break;
-                    }
-                    if (col === 0) { col = 1; continue; }
-                    k += 1; col = 0;
-                    pages.push({ cols: [[], []], used: [0, 0] });
+                    advance();
                 }
-            });
+            }
 
             // 3) Build one two-column row per page, pushing each row to the top of its page
             flow.innerHTML = '';
@@ -4298,33 +4398,51 @@ Chi-Square Test Statistic (χ²)</textarea>
             });
         }
 
-        // --- KEEP SECTIONS TOGETHER ACROSS PAGE BOUNDARIES ---
+        // --- ONE COLUMN: KEEP QUESTIONS TOGETHER ACROSS PAGE BOUNDARIES ---
+        // A section that crosses a page break moves to the next page, or (when it may continue)
+        // splits between questions and carries on in a "(cont'd)" box at the top of the next page.
         function applyPageBreakProtection() {
             if (document.getElementById('two-col-flow')) return; // two-column flow packs pages itself
             const paperContent = document.getElementById('paper-content');
-            const sections = [...document.querySelectorAll('#paper-content .study-section')];
-            sections.forEach(sec => { sec.style.marginTop = ''; });
+            const flow = document.getElementById('one-col-flow');
+            if (!flow) return;
+            const sections = restorePristineSections(flow);
 
-            if (!state.keepTogether || (state.pageMode === 'fixed' && state.maxPages < 2)) return;
+            if (state.pageMode === 'fixed' && state.maxPages < 2) return;
 
             // Work in the content's own units so auto-fit zoom is accounted for
             const z = parseFloat(paperContent.style.zoom) || 1;
             const f = sheetViewScale() * z;
             const pageH = 1056 / z;
             const MARGIN = 32;
+            const freshRoom = pageH - 2 * MARGIN;
 
-            for (const sec of sections) {
+            let guard = 0;
+            for (let i = 0; i < sections.length && guard < 500; i++, guard++) {
+                const sec = sections[i];
                 const contentTop = paperContent.getBoundingClientRect().top;
                 const r = sec.getBoundingClientRect();
                 const top = (r.top - contentTop) / f;
                 const height = r.height / f;
                 const bottom = top + height;
                 const boundary = (Math.floor(top / pageH) + 1) * pageH;
+                if (bottom <= boundary - 8) continue;   // fits on this page
 
-                if (bottom > boundary - 8 && height < pageH - 2 * MARGIN) {
-                    const currentMargin = parseFloat(getComputedStyle(sec).marginTop) || 0;
-                    sec.style.marginTop = `${currentMargin + (boundary - top) + MARGIN}px`;
+                const atPageTop = top - (boundary - pageH) <= MARGIN + 24;
+                const forced = height > freshRoom;
+                if (forced || sectionAllowsContinue(sec)) {
+                    const idx = findSplitIndex(sec, boundary - 8 - top, f);
+                    if (idx) {
+                        const rest = splitSectionAt(sec, idx);
+                        sections.splice(i + 1, 0, rest);
+                        continue;   // the "(cont'd)" box is checked next and moves to the next page
+                    }
                 }
+                if (atPageTop && forced) continue;   // one question taller than a page: nothing better to do
+                // Move the whole box to the top of the next page, then check it again there
+                const currentMargin = parseFloat(getComputedStyle(sec).marginTop) || 0;
+                sec.style.marginTop = `${currentMargin + (boundary - top) + MARGIN}px`;
+                i--;
             }
         }
 
@@ -4416,6 +4534,8 @@ Chi-Square Test Statistic (χ²)</textarea>
                 pageBadge.style.borderColor = '#cbd5e1';
                 pageBadge.style.color = '#475569';
             }
+
+            if (activeSheetCardId) setActiveSheetPart(activeSheetCardId);
 
             const scalePct = Math.round(contentZoom * 100);
             const scaleBadge = document.getElementById('scale-badge');
@@ -4534,7 +4654,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                 state.sectionOrder = [...REFERENCE_ORDER];
                 DEFAULT_SECTION_ORDER.forEach(id => { document.getElementById(`enable-${id}`).checked = true; });
                 renderPreview();
-                document.querySelectorAll('#paper-content .study-section[data-sec]').forEach(sec => {
+                pristineSections.filter(sec => sec.dataset.sec).forEach(sec => {
                     const clone = sec.cloneNode(true);
                     clone.classList.remove('sheet-active');
                     clone.style.marginTop = '';
