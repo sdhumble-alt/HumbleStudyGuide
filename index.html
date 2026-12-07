@@ -1590,7 +1590,28 @@ Effector carries out response to restore homeostasis</textarea>
                                 </div>
                                 <div class="field-row">
                                     <label>Source Text / Data Summary (leave blank to attach graph)</label>
-                                    <textarea id="input-decoder-source" rows="2" oninput="onFieldEdit()" class="ctrl-input" placeholder="Paste a quote, data summary, or leave blank to attach a graph">Data Summary: Enzyme X shows peak reaction velocity at 37°C and pH 7.4. Above 55°C, reaction rate drops permanently to 0%.</textarea>
+                                    <textarea id="input-decoder-source" rows="4" style="resize: vertical;" oninput="onFieldEdit()" class="ctrl-input" placeholder="Paste a quote, data summary, or leave blank to attach a graph">Data Summary: Enzyme X shows peak reaction velocity at 37°C and pH 7.4. Above 55°C, reaction rate drops permanently to 0%.</textarea>
+                                </div>
+                                <div style="background: #f8fafc; border: 1px solid var(--card-border); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 6px;">
+                                    <div style="display: flex; align-items: center; justify-content: space-between;">
+                                        <span class="lbl"><i class="ti ti-photo"></i> Graph / Image (Optional)</span>
+                                        <div style="display: flex; gap: 6px;">
+                                            <label class="btn btn-secondary btn-sm" style="cursor: pointer;">
+                                                <i class="ti ti-upload"></i> Upload
+                                                <input type="file" id="input-evidence-image" accept="image/*" onchange="handleEvidenceImageUpload(event)" style="display:none;">
+                                            </label>
+                                            <button type="button" id="btn-clear-evidence-img" onclick="clearEvidenceImage()" class="btn btn-danger-lite btn-sm" style="display:none;">Remove</button>
+                                        </div>
+                                    </div>
+                                    <span id="evidence-img-status" class="hint">No image — add a graph, chart or data table for students to analyze.</span>
+                                </div>
+                                <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                                    <label for="input-evidence-imgpos" class="lbl" style="margin: 0;">Graph / Image Position</label>
+                                    <select id="input-evidence-imgpos" onchange="onFieldEdit()" class="ctrl-input" style="width: auto; padding: 3px 6px; font-size: 8.5pt;" title="Where graphs sit relative to the source text (applies to every evidence item)">
+                                        <option value="right" selected>Right of text</option>
+                                        <option value="left">Left of text</option>
+                                        <option value="below">Below text</option>
+                                    </select>
                                 </div>
                                 <div id="editor-extra-extraEvidence" style="display: flex; flex-direction: column; gap: 8px;"></div>
                                 <button type="button" onclick="addExtraItem('extraEvidence')" class="btn btn-secondary btn-sm" style="align-self: flex-start;"><i class="ti ti-plus"></i> Add Evidence</button>
@@ -1927,6 +1948,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             sectionOrder: [...DEFAULT_SECTION_ORDER],
             triageScale: normalizeTriageScale(DEFAULT_TRIAGE_SCALE),
             diagramImageDataUrl: null,
+            evidenceImageDataUrl: null,
             objectives: [],
             prompts: [],
             scenarios: [],
@@ -1994,7 +2016,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             'matrix-col0', 'matrix-col1', 'matrix-col2', 'matrix-col3', 'matrix-col4', 'matrix-col-count', 'matrix-rows',
             'input-diagram-prompt', 'input-diagram-labels', 'input-diagram-count', 'input-sequence-steps',
             'input-sequence-why', 'input-error-statement', 'input-error-prompt',
-            'input-decoder-scaffold', 'input-decoder-source', 'input-formula-list',
+            'input-decoder-scaffold', 'input-evidence-imgpos', 'input-decoder-source', 'input-formula-list',
             'input-quickfire-items', 'select-pen1-color', 'select-pen2-color', ...SPACE_FIELD_IDS,
             ...DEFAULT_SECTION_ORDER.map(id => `title-${id}`),
             ...DEFAULT_SECTION_ORDER.map(id => `instr-${id}`)
@@ -2135,6 +2157,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                     if (clearImgBtn) clearImgBtn.style.display = 'none';
                     if (imgStatus) imgStatus.textContent = 'No image uploaded — prints a clean frame for pasting or sketching.';
                 }
+                syncEvidenceImageUi();
 
                 DEFAULT_SECTION_ORDER.forEach(secId => syncSectionState(secId, true));
                 syncSidebarCardOrder();
@@ -2152,7 +2175,7 @@ Chi-Square Test Statistic (χ²)</textarea>
         const SETTINGS_STORAGE_KEY = 'humbleStudyGuide.settings.v1';
         const SETTINGS_STATE_KEYS = ['font', 'fontSize', 'columns', 'maxPages', 'pageTargetMode', 'pageMode', 'keepTogether', 'sectionOrder', 'triageScale'];
         const SETTINGS_FIELD_IDS = [
-            'select-pen1-color', 'select-pen2-color', 'sb-custom', 'sketch-height', 'sec3-mode', 'matrix-col-count', 'input-decoder-scaffold', ...SPACE_FIELD_IDS,
+            'select-pen1-color', 'select-pen2-color', 'sb-custom', 'sketch-height', 'sec3-mode', 'matrix-col-count', 'input-decoder-scaffold', 'input-evidence-imgpos', ...SPACE_FIELD_IDS,
             ...DEFAULT_SECTION_ORDER.map(id => `instr-${id}`)
         ];
         const SETTINGS_CHECKBOX_IDS = [
@@ -2328,6 +2351,8 @@ Chi-Square Test Statistic (χ²)</textarea>
                     const slim = JSON.parse(JSON.stringify(record));
                     slim.snapshot.state.diagramImageDataUrl = null;
                     (slim.snapshot.state.extraDiagrams || []).forEach(d => { d.image = null; });
+                    slim.snapshot.state.evidenceImageDataUrl = null;
+                    (slim.snapshot.state.extraEvidence || []).forEach(e => { e.image = null; });
                     slim.imagesDropped = true;
                     localStorage.setItem(GUIDE_STORAGE_KEY, JSON.stringify(slim));
                 } catch (err2) { /* storage blocked: nothing to do */ }
@@ -2726,7 +2751,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             (state.extraDiagrams || []).forEach(d => { d.prompt = ''; d.labels = ''; d.image = null; });
             (state.extraSequences || []).forEach(q => { q.steps = ''; q.why = ''; });
             (state.extraMistakes || []).forEach(m => { m.statement = ''; m.prompt = ''; });
-            (state.extraEvidence || []).forEach(e => { e.source = ''; });
+            (state.extraEvidence || []).forEach(e => { e.source = ''; e.image = null; });
             state.clusters = [''];
             document.getElementById('matrix-rows').value = '';
             document.getElementById('input-diagram-labels').value = '';
@@ -2736,6 +2761,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             document.getElementById('input-formula-list').value = '';
             document.getElementById('input-quickfire-items').value = '';
             clearDiagramImage(true);
+            clearEvidenceImage(true);
             renderSidebarEditors();
             renderPreview();
             recordHistory(true);
@@ -3192,6 +3218,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                     applySectionTitles();
                 }
                 clearDiagramImage(true);
+                clearEvidenceImage(true);
                 // Title & date from the wizard's last step
                 document.getElementById('input-title').value = w.title || '';
                 document.getElementById('input-subtitle').value = w.subtitle || '';
@@ -3560,8 +3587,9 @@ Chi-Square Test Statistic (χ²)</textarea>
                 { key: 'prompt', type: 'input', label: 'Student directions', ph: 'e.g., Explain what is wrong and fix it:' }
             ], blank: () => ({ statement: '', prompt: '' }) },
             extraEvidence: { name: 'Evidence', fields: [
-                { key: 'source', type: 'textarea', label: 'Source text / data (leave blank to attach a graph)', ph: 'Paste a quote, data summary, or leave blank to attach a graph' }
-            ], blank: () => ({ source: '' }) }
+                { key: 'source', type: 'textarea', label: 'Source text / data (leave blank to attach a graph)', ph: 'Paste a quote, data summary, or leave blank to attach a graph' },
+                { key: 'image', type: 'image', label: 'Graph / image (optional)' }
+            ], blank: () => ({ source: '', image: null }) }
         };
 
         function renderExtraItemEditors() {
@@ -3578,7 +3606,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                         </div>
                         ${type.fields.filter(f => !f.show || f.show()).map(f => {
                             const val = item[f.key];
-                            if (f.type === 'textarea') return `<label style="margin: 0; font-size: 8.5pt;">${f.label}</label><textarea rows="2" oninput="updateExtraItem('${key}', ${idx}, '${f.key}', this.value)" placeholder="${f.ph}" class="ctrl-input">${escapeHtml(val || '')}</textarea>`;
+                            if (f.type === 'textarea') return `<label style="margin: 0; font-size: 8.5pt;">${f.label}</label><textarea rows="${key === 'extraEvidence' ? 4 : 2}" style="resize: vertical;" oninput="updateExtraItem('${key}', ${idx}, '${f.key}', this.value)" placeholder="${f.ph}" class="ctrl-input">${escapeHtml(val || '')}</textarea>`;
                             if (f.type === 'input') return `<label style="margin: 0; font-size: 8.5pt;">${f.label}</label><input type="text" value="${escapeHtml(val || '')}" oninput="updateExtraItem('${key}', ${idx}, '${f.key}', this.value)" placeholder="${f.ph}" class="ctrl-input">`;
                             if (f.type === 'number') return `<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;"><label style="margin: 0; font-size: 8.5pt;">${f.label}</label><input type="number" min="1" max="15" value="${escapeHtml(String(val || 4))}" oninput="updateExtraItem('${key}', ${idx}, '${f.key}', this.value)" class="ctrl-input" style="width: 70px; padding: 4px 6px;"></div>`;
                             if (f.type === 'image') return `<div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
@@ -4060,15 +4088,32 @@ Chi-Square Test Statistic (χ²)</textarea>
                             </div>
                         `;
                     }
-                    const sources = [document.getElementById('input-decoder-source').value, ...(state.extraEvidence || []).map(e => e.source || '')];
-                    const evidenceHtml = (src, idx) => `
+                    const sources = [
+                        { text: document.getElementById('input-decoder-source').value, image: state.evidenceImageDataUrl || null },
+                        ...(state.extraEvidence || []).map(e => ({ text: e.source || '', image: e.image || null }))
+                    ];
+                    const imgPosEl = document.getElementById('input-evidence-imgpos');
+                    const imgPos = (imgPosEl && imgPosEl.value) || 'right';
+                    const evidenceHtml = (src, idx) => {
+                        const hasText = !!src.text.trim();
+                        const textHtml = hasText
+                            ? `<div class="bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs text-slate-800" style="white-space: pre-line; flex: 1 1 0; min-width: 0;">${escapeHtml(src.text.replace(/^\s+|\s+$/g, ''))}</div>`
+                            : '';
+                        const imgHtml = src.image
+                            ? `<div class="border border-slate-200 rounded-lg p-2 flex items-center justify-center bg-white" style="${hasText && imgPos !== 'below' ? 'flex: 0 0 48%; max-width: 48%;' : ''}"><img src="${src.image}" alt="Evidence graph or image" class="max-h-[260px] max-w-full w-auto object-contain rounded" style="max-width: 100%;"></div>`
+                            : (!hasText ? `<div class="h-24 border-2 border-dashed border-slate-300 rounded-lg flex items-center justify-center text-[11px] text-slate-400">Attach or Sketch Graph / Data Table Here</div>` : '');
+                        let sourceHtml;
+                        if (hasText && src.image && imgPos !== 'below') {
+                            sourceHtml = `<div style="display: flex; gap: 10px; align-items: flex-start;">${imgPos === 'left' ? imgHtml + textHtml : textHtml + imgHtml}</div>`;
+                        } else {
+                            sourceHtml = textHtml + imgHtml;
+                        }
+                        return `
                         <div class="space-y-2 ${idx > 0 ? 'pt-2.5 border-t border-dashed border-slate-300' : ''}">
-                            ${src.trim()
-                                ? `<div class="bg-slate-50 border border-slate-200 rounded-lg p-2 text-xs text-slate-800">${escapeHtml(src)}</div>`
-                                : `<div class="h-24 border-2 border-dashed border-slate-300 rounded-lg flex items-center justify-center text-[11px] text-slate-400">Attach or Sketch Graph / Data Table Here</div>`
-                            }
+                            ${sourceHtml}
                             ${decoderBoxesHtml}
                         </div>`;
+                    };
 
                     orderedRenderedBlocks.push(`
                         <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2">
@@ -4709,6 +4754,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                 document.getElementById('preset-subject').value = subj;
                 state.level = level;
                 state.diagramImageDataUrl = null;
+                state.evidenceImageDataUrl = null;
                 loadSubjectLevelPreset(topicIdx);
                 document.getElementById('sec3-mode').value = 'both';
                 state.sectionOrder = [...REFERENCE_ORDER];
@@ -5185,6 +5231,39 @@ Chi-Square Test Statistic (χ²)</textarea>
             if (btn) btn.style.display = 'none';
             const status = document.getElementById('diagram-img-status');
             if (status) status.textContent = 'No image uploaded — prints a clean frame for pasting or sketching.';
+            if (!skipHistory) {
+                renderPreview();
+                recordHistory(true);
+            }
+        }
+
+        function syncEvidenceImageUi(fileName) {
+            const btn = document.getElementById('btn-clear-evidence-img');
+            const status = document.getElementById('evidence-img-status');
+            if (btn) btn.style.display = state.evidenceImageDataUrl ? 'inline-flex' : 'none';
+            if (status) status.textContent = state.evidenceImageDataUrl
+                ? (fileName ? `Loaded: ${fileName}` : 'Graph / image loaded.')
+                : 'No image — add a graph, chart or data table for students to analyze.';
+        }
+
+        function handleEvidenceImageUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                state.evidenceImageDataUrl = e.target.result;
+                syncEvidenceImageUi(file.name);
+                renderPreview();
+                recordHistory(true);
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearEvidenceImage(skipHistory = false) {
+            state.evidenceImageDataUrl = null;
+            const input = document.getElementById('input-evidence-image');
+            if (input) input.value = '';
+            syncEvidenceImageUi();
             if (!skipHistory) {
                 renderPreview();
                 recordHistory(true);
