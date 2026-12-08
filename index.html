@@ -889,6 +889,10 @@
         #paper-sheet .text-xl { font-size: calc(1.25rem * var(--sheet-fs)); line-height: calc(1.75rem * var(--sheet-fs)); }
         .paper-sheet {
             width: 816px;
+            /* Never squeeze the sheet when the window is narrow (it is scaled down instead). A squeezed
+               sheet wrapped text differently from the printed page, so page breaks landed in the wrong place. */
+            flex: 0 0 816px;
+            min-width: 816px;
             min-height: 1056px;
             background: #ffffff;
             border: 1px solid var(--card-border);
@@ -1006,6 +1010,8 @@
                 width: 816px !important;
                 min-height: auto !important;
             }
+            #paper-sheet { transform: none !important; height: auto !important; }
+            .page-push { break-inside: auto !important; page-break-inside: auto !important; }
             .keep-together-active .study-section {
                 break-inside: avoid !important;
                 page-break-inside: avoid !important;
@@ -1030,12 +1036,12 @@
             <button class="hdr-btn" onclick="openWizard()" title="Start a new study guide (opens the setup wizard)">
                 <i class="ti ti-file-plus"></i> New
             </button>
-            <button class="hdr-btn" onclick="saveGuideToFile()" title="Save study guide to your computer (.json)">
+            <button class="hdr-btn" onclick="saveGuideToFile()" title="Save study guide to your computer (.humbleguide)">
                 <i class="ti ti-device-floppy"></i> Save
             </button>
-            <label class="hdr-btn" title="Open a saved study guide (.json)">
+            <label class="hdr-btn" title="Open a saved study guide (.humbleguide)">
                 <i class="ti ti-folder-open"></i> Open
-                <input type="file" id="input-load-json" accept=".json,application/json" onchange="loadGuideFromFile(event)" style="display:none;">
+                <input type="file" id="input-load-json" accept=".humbleguide,.json,application/json" onchange="loadGuideFromFile(event)" style="display:none;">
             </label>
             <button class="hdr-btn" id="btn-undo" onclick="undo()" disabled title="Undo (Ctrl+Z)">
                 <i class="ti ti-arrow-back-up"></i>
@@ -2452,7 +2458,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             }
             guideAutosaveReady = true;
             recordHistory(true);
-            if (saveFirst) saveGuideToFile();   // download the previous guide as a .json file first
+            if (saveFirst) saveGuideToFile();   // download the previous guide as a .humbleguide file first
             if (startNew) openWizard();
         }
 
@@ -2863,12 +2869,16 @@ Chi-Square Test Statistic (χ²)</textarea>
             recordHistory(true);
         }
 
+        const GUIDE_FILE_EXT = '.humbleguide';
+        const GUIDE_FILE_MIME = 'application/x-humbleguide+json';
+
         async function saveGuideToFile() {
             const data = captureSnapshot();   // taken before the dialog opens
             const title = (data.fields['input-title'] || 'study_guide').trim().replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '').toLowerCase();
-            const target = await pickSaveTarget(`${title || 'study_guide'}.json`, 'Study guide', 'application/json', '.json');
+            // Guides save as .humbleguide (JSON inside); older .json guides still open
+            const target = await pickSaveTarget(`${title || 'study_guide'}${GUIDE_FILE_EXT}`, 'Humble study guide', GUIDE_FILE_MIME, GUIDE_FILE_EXT);
             if (!target) return;
-            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: GUIDE_FILE_MIME });
             try {
                 await writeSaveTarget(target, blob);
             } catch (e) {
@@ -2888,7 +2898,8 @@ Chi-Square Test Statistic (χ²)</textarea>
                     applySnapshot(parsed);
                     recordHistory(true);
                 } catch (err) {
-                    console.error('Invalid study guide JSON file:', err);
+                    console.error('Invalid study guide file:', err);
+                    alert('That file could not be opened as a study guide. Choose a .humbleguide file (or an older .json study guide).');
                 }
             };
             reader.readAsText(file);
@@ -2918,6 +2929,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             const prevBorder = paperSheet.style.border;
             const prevShadow = paperSheet.style.boxShadow;
 
+            pdfExportInProgress = true;
             try {
                 pageBreakMarkers.style.display = 'none';
                 paperSheet.style.transform = 'none';
@@ -2950,6 +2962,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                 paperSheet.style.boxShadow = prevShadow;
                 paperWrapper.style.width = prevWrapperW;
                 paperWrapper.style.height = prevWrapperH;
+                pdfExportInProgress = false;
                 applyAutoScale();
                 if (btn) {
                     btn.disabled = false;
@@ -4455,6 +4468,32 @@ Chi-Square Test Statistic (χ²)</textarea>
             recordHistory(true);
         }
 
+        // Move `el` down by `delta` content units with an empty spacer block placed before it.
+        // A spacer (not a margin) is used because browsers drop margins that fall at a printed page
+        // break, which left pages 2+ with no top margin on paper. A spacer splits across the break,
+        // so its leftover height becomes the next page's top margin. f = on-screen px per content unit.
+        function pushDownBy(el, delta, f) {
+            if (!(delta > 0)) return;
+            let sp = el.previousElementSibling;
+            if (!sp || !sp.classList.contains('page-push')) {
+                sp = document.createElement('div');
+                sp.className = 'page-push';
+                sp.setAttribute('aria-hidden', 'true');
+                sp.style.height = '0px';
+                el.before(sp);
+            }
+            // Measure from the top of the sheet content (not the window), so scrolling can't change the result
+            const content = document.getElementById('paper-content');
+            const posOf = () => (el.getBoundingClientRect().top - content.getBoundingClientRect().top) / f;
+            const target = posOf() + delta;
+            // Set, then correct once for any gap the parent adds between children (e.g. space-y)
+            for (let pass = 0; pass < 2; pass++) {
+                const now = posOf();
+                const h = Math.max(0, (parseFloat(sp.style.height) || 0) + (target - now));
+                sp.style.height = `${h}px`;
+            }
+        }
+
         function restorePristineSections(container) {
             if (!container || !pristineSections.length) return [...container.querySelectorAll('.study-section')];
             const fresh = pristineSections.map(sec => sec.cloneNode(true));
@@ -4616,7 +4655,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                 if (idx > 0 && prevRow) {
                     // Measure where the previous page's row really ends, so each page starts exactly one margin below its top edge
                     const prevBottom = (prevRow.getBoundingClientRect().bottom - paperContent.getBoundingClientRect().top) / f;
-                    row.style.marginTop = `${Math.max(0, pageTop(idx) - prevBottom)}px`;
+                    pushDownBy(row, Math.max(0, pageTop(idx) - prevBottom), f);
                 }
                 prevRow = row;
             });
@@ -4664,8 +4703,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                 }
                 if (atPageTop && forced) continue;   // one question taller than a page: nothing better to do
                 // Move the whole box to the top of the next page, then check it again there
-                const currentMargin = parseFloat(getComputedStyle(sec).marginTop) || 0;
-                sec.style.marginTop = `${currentMargin + (boundary - top) + MARGIN}px`;
+                pushDownBy(sec, (boundary - top) + MARGIN, f);
                 i--;
             }
         }
@@ -4749,6 +4787,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             paperWrapper.style.height = `${actualPages * pageHeight * viewportScale}px`;
             paperWrapper.style.width = `${816 * viewportScale}px`;
 
+            lastLaidOutHeight = Math.round(document.getElementById('paper-content').getBoundingClientRect().height / (viewportScale || 1));
             const pageBadge = document.getElementById('page-count-badge');
             if (isOverLimit) {
                 pageBadge.textContent = `${actualPages} Pages (Exceeds Fixed ${targetPages}!)`;
@@ -7337,8 +7376,10 @@ Chi-Square Test Statistic (χ²)</textarea>
         // web fonts load a moment after the first render). Without this the sheet can be sized
         // too short and the sections spill over the Download PDF / Print buttons.
         let sheetRelayoutQueued = false;
+        var pdfExportInProgress = false;   // the PDF export restyles the sheet; don't re-lay it out meanwhile
+        var lastLaidOutHeight = -1;        // sheet content height right after our own last layout
         function queueSheetRelayout() {
-            if (sheetRelayoutQueued) return;
+            if (sheetRelayoutQueued || pdfExportInProgress) return;
             sheetRelayoutQueued = true;
             requestAnimationFrame(() => {
                 sheetRelayoutQueued = false;
@@ -7352,7 +7393,10 @@ Chi-Square Test Statistic (χ²)</textarea>
                 const h = Math.round(entries[0].contentRect.height);
                 if (h !== lastObservedHeight) {
                     lastObservedHeight = h;
-                    queueSheetRelayout();
+                    // Only react to outside changes (styles/fonts loading), never to the size our own
+                    // layout just produced; reacting to that caused an endless re-layout (flicker) loop
+                    const laidOut = Math.round(document.getElementById('paper-content').getBoundingClientRect().height / sheetViewScale());
+                    if (Math.abs(laidOut - lastLaidOutHeight) > 1) queueSheetRelayout();
                 }
             }).observe(document.getElementById('paper-content'));
         }
