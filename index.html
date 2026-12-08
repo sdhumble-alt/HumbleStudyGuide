@@ -1320,6 +1320,33 @@
                                     </div>
                                 </div>
                             </div>
+                            <div style="border-top: 1px solid var(--card-header-border); padding-top: 8px; margin-top: 10px;">
+                                <div class="toggle-row" style="margin-bottom: 6px;">
+                                    <input type="checkbox" id="toggle-format" onchange="toggleFormatOptions()">
+                                    <label for="toggle-format">Show Test Format Box (top of page 1)</label>
+                                </div>
+                                <div id="format-options" style="padding-left: 22px; display: none;">
+                                    <div class="grid-2" style="margin-bottom: 6px;">
+                                        <div class="field-row" style="margin-bottom: 0;">
+                                            <label for="fmt-total" style="font-size: 8pt;">Total Questions</label>
+                                            <input type="text" id="fmt-total" oninput="onFieldEdit()" placeholder="e.g., 35" class="ctrl-input">
+                                        </div>
+                                        <div class="field-row" style="margin-bottom: 0;">
+                                            <label for="fmt-time" style="font-size: 8pt;">Time Allowed</label>
+                                            <input type="text" id="fmt-time" oninput="onFieldEdit()" placeholder="e.g., 50 minutes" class="ctrl-input">
+                                        </div>
+                                    </div>
+                                    <div class="field-row" style="margin-bottom: 6px;">
+                                        <label for="fmt-types" style="font-size: 8pt;">Questions by Type (one per line)</label>
+                                        <textarea id="fmt-types" rows="3" oninput="onFieldEdit()" class="ctrl-input" placeholder="20 Multiple Choice&#10;10 Short Answer&#10;5 Free Response"></textarea>
+                                    </div>
+                                    <div class="field-row" style="margin-bottom: 0;">
+                                        <label for="fmt-resources" style="font-size: 8pt;">Allowed Resources / Reference Materials (one per line)</label>
+                                        <textarea id="fmt-resources" rows="2" oninput="onFieldEdit()" class="ctrl-input" placeholder="Calculator&#10;Formula sheet (provided)&#10;One 3x5 note card"></textarea>
+                                    </div>
+                                    <span class="hint" style="font-size: 8pt;">Blank fields are left off the sheet.</span>
+                                </div>
+                            </div>
 
                         </div>
                     </div>
@@ -2017,7 +2044,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             'input-diagram-prompt', 'input-diagram-labels', 'input-diagram-count', 'input-sequence-steps',
             'input-sequence-why', 'input-error-statement', 'input-error-prompt',
             'input-decoder-scaffold', 'input-evidence-imgpos', 'input-decoder-source', 'input-formula-list',
-            'input-quickfire-items', 'select-pen1-color', 'select-pen2-color', ...SPACE_FIELD_IDS,
+            'input-quickfire-items', 'select-pen1-color', 'select-pen2-color', 'fmt-total', 'fmt-time', 'fmt-types', 'fmt-resources', ...SPACE_FIELD_IDS,
             ...DEFAULT_SECTION_ORDER.map(id => `title-${id}`),
             ...DEFAULT_SECTION_ORDER.map(id => `instr-${id}`)
         ];
@@ -2037,7 +2064,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             if (instr && instr.parentElement === body) instr.after(label); else body.prepend(label);
         });
         const CHECKBOX_FIELD_IDS = [
-            'toggle-two-pen', 'toggle-matrix', 'toggle-wordbank', 'chk-keep-together', 'chk-single-open', 'toggle-problem-answer', 'sb-name', 'sb-date', 'sb-period', 'sb-class', 'sb-teacher', 'sb-score', ...LINES_TOGGLE_IDS, ...CONT_TOGGLE_IDS,
+            'toggle-two-pen', 'toggle-format', 'toggle-matrix', 'toggle-wordbank', 'chk-keep-together', 'chk-single-open', 'toggle-problem-answer', 'sb-name', 'sb-date', 'sb-period', 'sb-class', 'sb-teacher', 'sb-score', ...LINES_TOGGLE_IDS, ...CONT_TOGGLE_IDS,
             ...DEFAULT_SECTION_ORDER.map(id => `enable-${id}`)
         ];
 
@@ -2127,6 +2154,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                 if (snap.state.fontSize === undefined) state.fontSize = 'md';
                 applySheetFontSize();
                 toggleTwoPenOptions(true);
+                toggleFormatOptions(true);
                 syncMatrixOptions();
                 syncWordBankLabel();
 
@@ -2597,6 +2625,42 @@ Chi-Square Test Statistic (χ²)</textarea>
             }
         }
 
+        function toggleFormatOptions(skipRender = false) {
+            const on = document.getElementById('toggle-format').checked;
+            const opts = document.getElementById('format-options');
+            if (opts) opts.style.display = on ? 'block' : 'none';
+            if (!skipRender) {
+                renderPreview();
+                recordHistory(true);
+                if (on) requestAnimationFrame(autosizeAllTextareas);
+            }
+        }
+
+        // Test Format box under the sheet header: total, time, question types, allowed resources
+        function formatBoxHtml() {
+            if (!document.getElementById('toggle-format').checked) return '';
+            const val = id => (document.getElementById(id).value || '').trim();
+            const lines = id => val(id).split('\n').map(t => t.trim()).filter(Boolean);
+            const total = val('fmt-total'), time = val('fmt-time');
+            const types = lines('fmt-types'), resources = lines('fmt-resources');
+            if (!total && !time && !types.length && !resources.length) return '';
+            const stat = (label, v) => v ? `<span><strong class="font-extrabold uppercase tracking-wide text-[10px] text-slate-600">${label}:</strong> <span class="font-semibold text-slate-900">${escapeHtml(v)}</span></span>` : '';
+            const list = (label, items) => items.length ? `
+                <div style="flex: 1 1 0; min-width: 0;">
+                    <span class="block font-extrabold uppercase tracking-wide text-[10px] text-slate-600 mb-0.5">${label}</span>
+                    <ul class="text-slate-900" style="margin: 0; padding-left: 14px; list-style: disc;">${items.map(t => `<li>${escapeHtml(t)}</li>`).join('')}</ul>
+                </div>` : '';
+            const stats = [stat('Total Questions', total), stat('Time Allowed', time)].filter(Boolean);
+            return `
+                <div class="mt-2.5 border border-slate-400 rounded-lg px-3 py-2 text-[11px] text-slate-800 format-box">
+                    <div class="flex items-center justify-between gap-3 ${types.length || resources.length ? 'border-b border-slate-200 pb-1 mb-1.5' : ''}">
+                        <span class="font-extrabold tracking-wide uppercase text-black whitespace-nowrap">Test Format</span>
+                        ${stats.length ? `<div class="flex flex-wrap items-center justify-end" style="gap: 4px 16px;">${stats.join('')}</div>` : ''}
+                    </div>
+                    ${types.length || resources.length ? `<div style="display: flex; gap: 16px;">${list('Questions by Type', types)}${list('Allowed Resources', resources)}</div>` : ''}
+                </div>`;
+        }
+
         function getMatrixColCount() {
             const el = document.getElementById('matrix-col-count');
             return Math.min(4, Math.max(1, parseInt(el && el.value, 10) || 2));
@@ -2880,6 +2944,7 @@ Chi-Square Test Statistic (χ²)</textarea>
             // row to type into, and the editor boxes show grey hints (placeholders) that never print.
             document.getElementById('input-title').value = 'Study Guide';
             document.getElementById('input-subtitle').value = 'Date/Unit';
+            ['fmt-total', 'fmt-time', 'fmt-types', 'fmt-resources'].forEach(id => { document.getElementById(id).value = ''; });
             state.objectives = [''];
             state.prompts = [{ q: '', starter: '', fillInBlank: false }];
             state.scenarios = [''];
@@ -3748,8 +3813,13 @@ Chi-Square Test Statistic (χ²)</textarea>
             return `Part ${dynamicNumber}: ${cleaned}`;
         }
 
+        // Worksheet text: escape it and keep the line breaks typed in the sidebar (Enter = new line)
+        function escapeMultiline(str) {
+            return escapeHtml((str || '').replace(/\r\n?/g, '\n').replace(/^\n+|\n+$/g, '')).replace(/\n/g, '<br>');
+        }
+
         function formatFillInBlanks(text) {
-            const escaped = escapeHtml(text || '');
+            const escaped = escapeMultiline(text || '');
             return escaped.replace(/_{2,}/g, '<span class="inline-block min-w-[125px] border-b-2 border-slate-500 mx-1.5 align-baseline h-6">&nbsp;</span>');
         }
 
@@ -3768,6 +3838,7 @@ Chi-Square Test Statistic (χ²)</textarea>
 
         // --- LIVE PRINTABLE SHEET RENDERER ---
         function renderPreview() {
+            const escapeHtml = escapeMultiline;   // on the sheet, typed line breaks show as new lines
             const subtitle = document.getElementById('input-subtitle').value;
             const title = document.getElementById('input-title').value;
             const showTwoPen = document.getElementById('toggle-two-pen').checked;
@@ -3808,7 +3879,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                             <div class="border-b border-slate-200 pb-1.5 mb-2 flex items-end justify-between gap-3">
                                 <div class="min-w-0">
                                     <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
-                                    ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
+                                    ${instrText ? `<p class="sec-instr text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                                 </div>
                                 <span class="shrink-0 text-[10px] font-extrabold uppercase tracking-wider text-slate-600 whitespace-nowrap">Confidence Level</span>
                             </div>
@@ -3834,7 +3905,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                         <section class="study-section border border-slate-300 rounded-xl p-3 bg-white">
                             <div class="border-b border-slate-200 pb-1.5 mb-2.5">
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
-                                ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
+                                ${instrText ? `<p class="sec-instr text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
                             <div class="space-y-3.5" data-split-list>
                                 ${state.prompts.map((p, idx) => `
@@ -3918,7 +3989,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                         <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2.5">
                             <div class="border-b border-slate-200 pb-1.5">
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
-                                ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
+                                ${instrText ? `<p class="sec-instr text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
                             <div class="space-y-2.5" data-split-list>${activities.map(activityHtml).join('')}</div>
                         </section>
@@ -3973,7 +4044,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                         <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2.5">
                             <div class="border-b border-slate-200 pb-1.5">
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
-                                ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
+                                ${instrText ? `<p class="sec-instr text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
                             <div class="space-y-2.5" data-split-list>${diagrams.map(diagramHtml).join('')}</div>
                         </section>
@@ -4017,7 +4088,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                         <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2.5">
                             <div class="border-b border-slate-200 pb-1.5">
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
-                                ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
+                                ${instrText ? `<p class="sec-instr text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
                             <div class="space-y-2.5" data-split-list>${sequences.map(sequenceHtml).join('')}</div>
                         </section>
@@ -4049,7 +4120,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                         <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2">
                             <div class="border-b border-slate-200 pb-1.5">
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
-                                ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
+                                ${instrText ? `<p class="sec-instr text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
                             <div class="space-y-2" data-split-list>${mistakes.map(mistakeHtml).join('')}</div>
                         </section>
@@ -4119,7 +4190,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                         <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2">
                             <div class="border-b border-slate-200 pb-1.5">
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
-                                ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
+                                ${instrText ? `<p class="sec-instr text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
                             <div class="space-y-2" data-split-list>${sources.map(evidenceHtml).join('')}</div>
                         </section>
@@ -4130,7 +4201,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                         <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2">
                             <div class="border-b border-slate-200 pb-1.5">
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
-                                ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
+                                ${instrText ? `<p class="sec-instr text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
                             <table class="w-full border-collapse text-xs">
                                 <thead>
@@ -4158,7 +4229,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                         <section class="study-section border border-slate-300 rounded-xl p-3 bg-white space-y-2">
                             <div class="border-b border-slate-200 pb-1.5">
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
-                                ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
+                                ${instrText ? `<p class="sec-instr text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
                             <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5" data-split-list>
                                 ${quickfireItems.map(item => `
@@ -4179,7 +4250,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                         <section class="study-section border border-slate-300 rounded-xl p-3 bg-white">
                             <div class="border-b border-slate-200 pb-1.5 mb-2.5">
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
-                                ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
+                                ${instrText ? `<p class="sec-instr text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
                             <div class="space-y-3" data-split-list>
                                 ${problems.map((prob, idx) => `
@@ -4207,7 +4278,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                         <section class="study-section border border-slate-300 rounded-xl p-3 bg-white">
                             <div class="border-b border-slate-200 pb-1.5 mb-2.5">
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
-                                ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
+                                ${instrText ? `<p class="sec-instr text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
                             <div class="space-y-3" data-split-list>
                                 ${state.scenarios.map((scen, idx) => `
@@ -4226,7 +4297,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                         <section class="study-section border border-slate-300 rounded-xl p-3 bg-white">
                             <div class="border-b border-slate-200 pb-1.5 mb-2.5">
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(heading)}</h2>
-                                ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
+                                ${instrText ? `<p class="sec-instr text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
                             <div class="space-y-3" data-split-list>
                                 ${state.clusters.map(cluster => {
@@ -4248,7 +4319,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                         <section class="study-section border-2 border-slate-800 rounded-xl p-3 bg-slate-50/60 space-y-2.5">
                             <div class="border-b border-slate-300 pb-1">
                                 <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-900">${escapeHtml(heading)}</h2>
-                                ${instrText ? `<p class="text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
+                                ${instrText ? `<p class="sec-instr text-[11px] italic text-slate-600 mt-0.5">${escapeHtml(instrText)}</p>` : ''}
                             </div>
                             <div class="grid grid-cols-1 gap-2.5 text-xs" data-split-list>
                                 ${(Array.isArray(state.planQuestions) ? state.planQuestions : DEFAULT_PLAN_QUESTIONS).map((pq, pi) => `${pi + 1}. ${pq}`).map(q => (lineCount === 1 && !isTwoCol) ? `
@@ -4302,6 +4373,7 @@ Chi-Square Test Statistic (χ²)</textarea>
                             <span class="font-normal text-black"><strong class="font-bold text-black">Pen 1 (${escapeHtml(pen1Color)}):</strong> Complete from memory. &nbsp;|&nbsp; <strong class="font-bold text-black">Pen 2 (${escapeHtml(pen2Color)}):</strong> Check notes &amp; fill gaps.</span>
                         </div>
                     ` : ''}
+                    ${formatBoxHtml()}
                 </div>
 
                 <!-- Dynamic Section Grid -->
@@ -4401,13 +4473,21 @@ Chi-Square Test Statistic (χ²)</textarea>
             rest.style.marginTop = '';
             rest.dataset.cont = '1';
             const h2 = rest.querySelector('h2');
-            if (h2) {
-                if (!h2.querySelector('.cont-mark')) h2.insertAdjacentHTML('beforeend', '<span class="cont-mark"> (cont’d)</span>');
-                const instr = h2.nextElementSibling;
-                if (instr && instr.tagName === 'P') instr.remove();   // instructions only print on the first box
-            }
+            if (h2 && !h2.querySelector('.cont-mark')) h2.insertAdjacentHTML('beforeend', '<span class="cont-mark"> (cont’d)</span>');
+            setContInstructions(rest, true);   // a continued box repeats the section's instructions
             sec.after(rest);
             return rest;
+        }
+
+        // Show or hide the instructions on a "(cont'd)" box, restoring them from the unsplit section if needed.
+        function setContInstructions(sec, show) {
+            const instr = sec.querySelector('.sec-instr');
+            if (!show) { if (instr) instr.remove(); return; }
+            if (instr) return;
+            const orig = pristineSections.find(p => p.dataset.sec === sec.dataset.sec);
+            const origInstr = orig && orig.querySelector('.sec-instr');
+            const h2 = sec.querySelector('h2');
+            if (origInstr && h2) h2.after(origInstr.cloneNode(true));
         }
 
         // --- TWO-COLUMN FLOW: fill page 1 left, then page 1 right, then page 2 left... ---
@@ -4455,6 +4535,8 @@ Chi-Square Test Statistic (χ²)</textarea>
                 const sec = queue[qi];
                 for (;;) {
                     const pg = pages[k];
+                    // A "(cont'd)" box repeats its instructions only when it starts a new page
+                    if (sec.dataset.cont) setContInstructions(sec, !pg.cols.some(c => c.some(s => s.dataset.sec === sec.dataset.sec)));
                     const h = measure(sec);
                     const gap = pg.cols[col].length ? GAP : 0;
                     const room = pageBottom(k) - pageTop(k) - pg.used[col];
@@ -5198,6 +5280,7 @@ Chi-Square Test Statistic (χ²)</textarea>
         function clearBoth() {
             document.getElementById('input-title').value = '';
             document.getElementById('input-subtitle').value = '';
+            ['fmt-total', 'fmt-time', 'fmt-types', 'fmt-resources'].forEach(id => { document.getElementById(id).value = ''; });
             // Record the whole clear as one undo step.
             isApplyingHistory = true;
             try {
