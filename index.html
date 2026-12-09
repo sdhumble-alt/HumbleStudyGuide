@@ -7463,13 +7463,67 @@ Chi-Square Test Statistic (χ²)</textarea>
                 recordHistory(true);
                 setSettingsStatus('Restored your saved settings from this browser.');
             }
-            if (previousGuide) {
-                showResumePrompt(previousGuide);
-            } else {
-                guideAutosaveReady = true;
-                saveGuideLocal();
+            const startNormally = () => {
+                if (previousGuide) {
+                    showResumePrompt(previousGuide);
+                } else {
+                    guideAutosaveReady = true;
+                    saveGuideLocal();
+                }
+            };
+            // Opened by double-clicking a .humbleguide file (Humble Study Guide Mac app)
+            if (location.hash.startsWith('#open=')) {
+                readLaunchGuide().then(launch => {
+                    if (!applyLaunchGuide(launch)) startNormally();
+                });
+                return;
             }
+            startNormally();
         });
+
+        // The Mac app hands a double-clicked guide to this page after the # in its address:
+        //   #open=<data>  = { id, name, guide } as JSON, deflate-compressed and base64url-encoded.
+        // Anything after # stays in the browser (it is never sent to the web server). Resolves to that object or null.
+        async function readLaunchGuide() {
+            const hash = location.hash;
+            history.replaceState(null, '', location.pathname + location.search);   // clear it so a reload doesn't re-open it
+            try {
+                let b64 = hash.slice(6).replace(/-/g, '+').replace(/_/g, '/');
+                b64 += '='.repeat((4 - b64.length % 4) % 4);
+                const bin = atob(b64);
+                const bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+                return JSON.parse(await new Response(stream).text());
+            } catch (e) {
+                console.error('Could not read the opened study guide:', e);
+                alert('Could not open that study guide file. Try the Open button instead.');
+                return null;
+            }
+        }
+
+        // --- OPENED FROM A .humbleguide FILE (Humble Study Guide Mac app) ---
+        // launch = { id, name, guide } from readLaunchGuide. Applied once; reloading the page later doesn't re-apply it.
+        function applyLaunchGuide(launch) {
+            if (!launch || !launch.guide || !launch.guide.state) return false;
+            const doneKey = 'humbleStudyGuide.lastLaunchId';
+            try { if (localStorage.getItem(doneKey) === String(launch.id)) return false; } catch (e) { /* storage blocked */ }
+            try {
+                const snap = launch.guide;
+                snap.state.pageMargin = state.pageMargin;   // margins are a setting, not part of a guide
+                applySnapshot(snap);
+                historyStack = [];
+                historyIndex = -1;
+            } catch (e) {
+                alert('Could not open "' + (launch.name || 'that file') + '" as a study guide.');
+                return false;
+            }
+            try { localStorage.setItem(doneKey, String(launch.id)); } catch (e) { /* storage blocked */ }
+            guideAutosaveReady = true;
+            recordHistory(true);
+            saveGuideLocal();
+            return true;
+        }
     </script>
     <!-- CONTINUE OR START NEW (shown when the page loads with a saved guide) -->
     <div id="resume-overlay" class="wiz-overlay" role="dialog" aria-modal="true" aria-labelledby="resume-title">
